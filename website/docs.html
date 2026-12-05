@@ -356,6 +356,31 @@ curl -k https://192.168.1.10:8765/api/chat \
             </tbody>
           </table>
         </div>
+
+        <h3 data-en="Economy mode">Економний режим</h3>
+        <p data-en="Turn on Economy in the composer or in Settings when the quota is running low. Jarvis sends a compact system prompt, keeps the last six messages, retrieves four memory records instead of eight, caps the reply at 700 tokens, truncates text attachments to 12,000 characters and downscales images to 1024 px. Cloud models stay first; free and local Ollama models remain in the fallback chain, so a quota error switches to them automatically.">Увімкни «ЕКОНОМ» у композері або в Налаштуваннях, коли квота майже вичерпана. Jarvis надсилає компактний системний промпт, тримає останні шість повідомлень, бере чотири записи пам'яті замість восьми, обмежує відповідь 700 токенами, обрізає текстові вкладення до 12 000 символів і зменшує зображення до 1024 px. Хмарні моделі лишаються першими, а безкоштовні та локальні Ollama — у ланцюжку fallback, тож помилка квоти автоматично перемикає на них.</p>
+        <div class="docs-table-wrap">
+          <table class="docs-table">
+            <thead><tr><th data-en="Key">Ключ</th><th data-en="Default">Типово</th><th data-en="Meaning">Значення</th></tr></thead>
+            <tbody>
+              <tr><td><code>token_saver</code></td><td><code>false</code></td><td data-en="Compact prompt, shorter history and replies, smaller attachments.">Компактний промпт, коротша історія й відповіді, менші вкладення.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 data-en="Free models">Безкоштовні моделі</h3>
+        <p data-en="Jarvis ships with 62 free and free-tier choices: 38 xKiro models (20 Qwen, 16 Cohere, SenseNova and Stealth), 13 zero-price OpenRouter models, free tiers of Groq, Gemini, Cerebras, Mistral and Together, plus local Ollama. 21 of the 38 xKiro models accept images. The model menu has a separate “Free · 62” group, and 15 free models are part of the automatic failover chain. Free models can have rate limits and may disappear; the Refresh button in Settings pulls the current OpenRouter free catalog, while xKiro models are checked against its /v1/models endpoint.">Jarvis має 62 безкоштовні та free-tier варіанти: 38 моделей xKiro (20 Qwen, 16 Cohere, SenseNova і Stealth), 13 моделей OpenRouter з нульовою ціною, безкоштовні тарифи Groq, Gemini, Cerebras, Mistral і Together, а також локальні Ollama. 21 із 38 моделей xKiro приймає зображення. У меню моделей є окрема група «Безкоштовні · 62», а 15 безкоштовних моделей входять до автоматичного ланцюжка fallback. Безкоштовні моделі можуть мати ліміти й зникати з каталогу; кнопка «Оновити» в Налаштуваннях підтягує актуальний каталог OpenRouter, а моделі xKiro звіряються з його /v1/models.</p>
+        <div class="docs-table-wrap">
+          <table class="docs-table">
+            <thead><tr><th data-en="Source">Джерело</th><th data-en="Free choices">Безкоштовних</th><th data-en="Key">Ключ</th></tr></thead>
+            <tbody>
+              <tr><td>xKiro · Qwen / Cohere / SenseNova / Stealth</td><td>38</td><td><code>xkiro_api_key</code></td></tr>
+              <tr><td>OpenRouter</td><td>13</td><td><code>openrouter_key</code></td></tr>
+              <tr><td>Groq / Gemini / Cerebras / Mistral / Together</td><td>8</td><td data-en="provider key">ключ провайдера</td></tr>
+              <tr><td>Ollama · локально</td><td>3</td><td data-en="not needed">не потрібен</td></tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section id="offline" class="docs-section">

@@ -1,11 +1,12 @@
 # J.A.R.V.I.S. — стан проєкту та точка відновлення
 
-Оновлено: 2026-11-17 (десктоп: плоский редизайн). Поточна гілка: `main`,
-останній релізний коміт: `d455002` (тег `v2.7.0`); сайт задеплоєно з коміту
-`aed902d`.
+Оновлено: 2026-12-05 (2.8.0: економний режим і каталог безкоштовних
+моделей). Поточна гілка: `main`, останній релізний коміт: `d455002`
+(тег `v2.7.0`); сайт задеплоєно з коміту `aed902d`.
 
-Версія в коді: **2.7.0** (`APP_VERSION`, `modules.__version__`).
-Публічний реліз: **v2.7.0** (15.11.2026).
+Версія в коді: **2.8.0** (`APP_VERSION`, `modules.__version__`).
+Публічний реліз: **v2.7.0** (15.11.2026); 2.8.0 ще не зібрана й не
+опублікована.
 
 ## Де що лежить
 
@@ -112,6 +113,61 @@ GitHub автора (`@nezerrucyk-alt`). Хеші й розміри в блоц�
 - Скріншоти сайту (`website/assets/screenshot-*.png`) перезняті з нового UI.
 - Перевірка: 275 тестів OK, візуально перевірено чат, вкладення, тему matrix
   і діалог кастомізації.
+
+## Оновлення 2.8.0 (5.12.2026)
+
+### Економний режим
+
+- Перемикач `token_saver` у композері (`ЕКОНОМ`) і в Налаштуваннях.
+  Стан зберігається в `config.json` і одразу застосовується до `Brain`.
+- Компактний `ECONOMY_SYSTEM_PROMPT`: характер, точність, безпека й правило
+  «сер» збережені, але прибрані довгі пояснення та канцелярит.
+- Ліміти на запит: `ECONOMY_MAX_TOKENS = 700`, `ECONOMY_HISTORY = 6`,
+  `ECONOMY_MEMORY_LIMIT = 4`, `ECONOMY_ATTACHMENT_CHARS = 12 000`.
+- Зображення у вкладеннях стискаються до `ECONOMY_IMAGE_EDGE = 1024` px
+  і `ECONOMY_IMAGE_QUALITY = 72` замість 1600 px / 82.
+- Після відповіді історія обрізається до 12 повідомлень, щоб режим не
+  розростався; у промпт іде останні 6.
+- Переклад кнопки й статусів додано всіма 6 мовами інтерфейсу.
+
+### Безкоштовні моделі
+
+- **62 безкоштовні та free-tier варіанти** в каталозі:
+  - 38 моделей xKiro з ціною 0/0:
+    - 20 Qwen: 3.8 Max / Max Preview / Omni Flash, 3.7 Max / Plus / Flash,
+      3.6 Max Preview / Plus / 35B A3B / 27B, 3.5 397B A17B / Plus / Flash /
+      Omni Plus / Omni Flash, 3 Max, 3 Coder Plus, 3 VL Plus, 3 Omni Flash,
+      Plus 0728.
+    - 16 Cohere: Aya Expanse / Aya Vision, Command A / A+ / Reasoning /
+      Translate / Vision, Command R / R+ / R7B, North Mini Code / Small
+      Translate, Tiny Aya Earth / Fire / Global / Water.
+    - SenseNova 6.8 Flash-Lite і Stealth Big Pickle.
+    - 21 модель підтримує vision; решта — текстові, tools залежить від моделі.
+  - 13 моделей OpenRouter з ціною 0/0: Particle-1, Tinsel Alpha,
+    ERNIE-5.5 Flash Preview, Nemotron 3 Ultra / 3.5 Lightning /
+    3.5 Super VL / 3 Nano Omni, ScaleDown Toolcall, Gemma 4 26B / 31B,
+    LFM3-1.7B, Flint 1.1, `openrouter/free`.
+  - 8 free-tier моделей Groq, Gemini, Cerebras, Mistral і Together.
+  - 3 локальні Ollama.
+- Усього в каталозі **114 моделей у 16 провайдерів**; безкоштовних — 62.
+- У меню моделей з'явилася окрема група **«Безкоштовні · 62»** з
+  підменю за провайдерами; решта груп лишилися повними.
+- Автоматичний fallback починається з 15 курованих безкоштовних моделей
+  (`FREE_FALLBACK_MODELS`), далі — решта провайдерів. Повний каталог
+  доступний вручну, щоб failover не робив десятки повільних спроб.
+- `fetch_openrouter_free_models()` і кнопка «Оновити» в Налаштуваннях
+  і далі підтягують актуальний каталог OpenRouter; застарілі
+  OpenRouter-ідентифікатори `dots-studio/...`,
+  `cohere/north-mini-code:free` і `flint-v1.0:free` прибрані.
+- Перевірено реальними запитами 5.12.2026: xKiro Qwen 3.8 Max,
+  3.7 Flash, 3 Coder Plus, Cohere Command A / Command A+ / Command A
+  Vision / North Mini Code / Tiny Aya Earth, SenseNova 6.8 Flash-Lite,
+  Stealth Big Pickle, `openrouter/free` і Nemotron 3.5 Lightning —
+  усі відповіли HTTP 200.
+- Оновлено `MODEL_CHOICES` у `core/config.py`, меню композера й
+  документацію `website/docs.html`.
+- Тести: **288 OK** (було 280), нові `tests/test_49_economy_mode.py`
+  (6 тестів) і `tests/test_50_free_models.py` (7 тестів).
 
 ## Локальна генерація зображень (2.7.0)
 
@@ -287,8 +343,10 @@ GitHub автора (`@nezerrucyk-alt`). Хеші й розміри в блоц�
 ## Тести та перевірки
 
 - Повний прогін: `.\.venv\Scripts\python.exe -m unittest discover -s tests`
-  → **242 тести OK** (2026-11-14).
+  → **288 тестів OK** (2026-12-05).
 - Нові тести:
+  - `tests/test_49_economy_mode.py` — 6 тестів (економний режим).
+  - `tests/test_50_free_models.py` — 7 тестів (каталог безкоштовних).
   - `tests/test_31_wake_word.py` — 15 тестів.
   - `tests/test_32_memory_index.py` — 12 тестів.
   - `tests/test_33_automations.py` — 17 тестів.
@@ -348,6 +406,10 @@ GitHub автора (`@nezerrucyk-alt`). Хеші й розміри в блоц�
 12. Android APK CI — експериментальний, зеленої збірки немає.
 13. Intel macOS — артефакт ще не опублікований (окремий необов'язковий job).
 14. Комерційний підпис — немає; заявка SignPath не подана.
+15. Зібрати Windows exe для 2.8.0, прогнати CI-реліз, оновити хеші,
+    розміри й кнопки завантаження на сайті.
+16. Перевірити решту безкоштовних моделей реальними запитами (5 уже
+    перевірено 5.12.2026); за потреби прибрати ті, що зникли з каталогу.
 
 ## Важливі нюанси
 
