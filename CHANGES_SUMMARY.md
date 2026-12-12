@@ -1,8 +1,21 @@
-# J.A.R.V.I.S. — що змінилося (версія 2.6.0)
+# J.A.R.V.I.S. — що змінилося (версія 2.8.0)
+
+Оновлено: 5.12.2026
+
+## Головне в цьому білді — 2.8.0
+
+- Економний режим (`token_saver`, вимкнений за замовчуванням): кнопка «ЕКОНОМ» у композері та перемикач у Налаштуваннях зі збереженням у `config.json` і миттєвим застосуванням до `Brain`.
+- Компактний `ECONOMY_SYSTEM_PROMPT` без канцеляриту та жорсткі ліміти на запит: `ECONOMY_MAX_TOKENS = 700`, `ECONOMY_HISTORY = 6` (історія після відповіді обрізається до 12 повідомлень), `ECONOMY_MEMORY_LIMIT = 4`, `ECONOMY_ATTACHMENT_CHARS = 12 000`, стиснення вкладень-зображень до `1024` px і якості `72`.
+- Переклад кнопки й статусів економного режиму додано всіма 6 мовами інтерфейсу (`core/i18n.py`).
+- Каталог безкоштовних моделей: **62 безкоштовні та free-tier варіанти** зі **114 моделей у 16 провайдерів** — 38 моделей xKiro з ціною 0/0 (20 Qwen, 16 Cohere, SenseNova 6.8 Flash-Lite, Stealth Big Pickle; 21 з vision), 13 моделей OpenRouter із ціною 0/0, 8 free-tier моделей (Groq, Gemini, Cerebras, Mistral, Together) і 3 локальні Ollama.
+- У меню моделей додано групу **«Безкоштовні · 62»** з підменю за провайдерами; автоматичний failover починається з 15 курованих безкоштовних моделей (`FREE_FALLBACK_MODELS`). Прибрано застарілі OpenRouter-ідентифікатори, `fetch_openrouter_free_models()` оновлює актуальний каталог.
+- Оновлено `MODEL_CHOICES` у `core/config.py`, `website/docs.html` і `README.md`.
+- Тести: **288 OK**, нові `tests/test_49_economy_mode.py` (6 тестів) і `tests/test_50_free_models.py` (7 тестів).
+- Реліз: https://github.com/nezerrucyk-alt/jarvis-ai-assistant/releases/tag/v2.8.0
+
+## Попередній білд — 2.6.0
 
 Оновлено: 15.11.2026
-
-## Головне в цьому білді — 2.6.0
 
 - Генерація картинок прямо в чаті: інструмент `generate_image` викликає OpenAI Images (`gpt-image-1` / `gpt-image-1-mini`), зберігає PNG у `%APPDATA%\Jarvis\images` і показує мініатюру в розмові.
 - Новий UI-незалежний клієнт `core/image_gen.py`: перевірка промпту, ключа, розміру й якості, підтримка `b64_json` та URL, валідація байтів через Pillow, атомарний запис файлу.
