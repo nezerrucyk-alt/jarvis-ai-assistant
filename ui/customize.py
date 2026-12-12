@@ -500,7 +500,7 @@ class CustomizeDialog:
         color = normalize_color(variable.get())
         if not color:
             variable.set(self.data["theme"].get(role, ""))
-            self._set_status("Невірний hex-код. Приклад: #5B8CFF", self.red)
+            self._set_status("Невірний hex-код. Приклад: #3185FF", self.red)
             return
         if self.data["theme"].get(role) == color:
             return

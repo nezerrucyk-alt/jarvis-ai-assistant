@@ -33,21 +33,21 @@ from typing import Any
 # ── базова палітра Command Deck ──────────────────────────────────────────────
 
 DEFAULT_THEME: dict[str, str] = {
-    "bg": "#07090F",
-    "panel": "#10141F",
-    "panel_alt": "#171C28",
-    "sidebar": "#0A0D14",
-    "line": "#242A38",
-    "accent": "#4D6BFE",
-    "accent_dim": "#8FA6FF",
-    "gold": "#FFCF6E",
-    "text": "#EEF1F8",
-    "muted": "#8E99AE",
-    "green": "#46E6A2",
-    "red": "#FF7B7B",
+    "bg": "#0D1117",
+    "panel": "#151B23",
+    "panel_alt": "#1C2430",
+    "sidebar": "#10151C",
+    "line": "#27303F",
+    "accent": "#3185FF",
+    "accent_dim": "#55A6FF",
+    "gold": "#F5B841",
+    "text": "#F1F5F9",
+    "muted": "#929EAD",
+    "green": "#3FB97C",
+    "red": "#F87171",
 }
 
-# Стара палітра Command Deck (до редизайну). Зберігаємо її, щоб тихо
+# Старі палітри Command Deck (до редизайну). Зберігаємо їх, щоб тихо
 # перевести старі конфіги на новий вигляд, не зачіпаючи ручні налаштування.
 _LEGACY_COMMAND_THEME: dict[str, str] = {
     "bg": "#080b12",
@@ -62,6 +62,21 @@ _LEGACY_COMMAND_THEME: dict[str, str] = {
     "muted": "#7f8ca6",
     "green": "#5ad1a0",
     "red": "#ff7a90",
+}
+
+_PREV_COMMAND_THEME: dict[str, str] = {
+    "bg": "#07090f",
+    "panel": "#10141f",
+    "panel_alt": "#171c28",
+    "sidebar": "#0a0d14",
+    "line": "#242a38",
+    "accent": "#4d6bfe",
+    "accent_dim": "#8fa6ff",
+    "gold": "#ffcf6e",
+    "text": "#eef1f8",
+    "muted": "#8e99ae",
+    "green": "#46e6a2",
+    "red": "#ff7b7b",
 }
 
 THEME_LABELS: dict[str, str] = {
@@ -267,6 +282,47 @@ def blend(first: str, second: str, amount: float) -> str:
     return _hex(tuple(a[i] + (b[i] - a[i]) * amount for i in range(3)))
 
 
+def _relative_luminance(color: str) -> float:
+    r, g, b = (c / 255.0 for c in _rgb(color))
+    lin = tuple(
+        c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+        for c in (r, g, b)
+    )
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def contrast_text(
+    bg_color: str, dark: str = "#0d1117", light: str = "#f1f5f9"
+) -> str:
+    """Повертає контрастний колір тексту (темний або світлий) для фону."""
+    l_bg = _relative_luminance(bg_color)
+    l_dark = _relative_luminance(dark)
+    l_light = _relative_luminance(light)
+    ratio_dark = (max(l_bg, l_dark) + 0.05) / (min(l_bg, l_dark) + 0.05)
+    ratio_light = (max(l_bg, l_light) + 0.05) / (min(l_bg, l_light) + 0.05)
+    return dark if ratio_dark >= ratio_light else light
+
+
+def system_prefers_reduced_motion() -> bool:
+    """Перевіряє системну настройку зменшення руху (Windows SPI_GETCLIENTAREAANIMATION)."""
+    import os
+
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+
+        enabled = ctypes.c_int(1)
+        ok = ctypes.windll.user32.SystemParametersInfoW(
+            0x1042, 0, ctypes.byref(enabled), 0
+        )
+        if ok:
+            return not bool(enabled.value)
+    except Exception:
+        pass
+    return False
+
+
 def derive_theme(theme: dict[str, Any] | None) -> dict[str, str]:
     """Доповнює базову тему похідними кольорами для реактора й рамок."""
     base = dict(DEFAULT_THEME)
@@ -274,15 +330,24 @@ def derive_theme(theme: dict[str, Any] | None) -> dict[str, str]:
         color = normalize_color(value)
         if key in base and color:
             base[key] = color
-    base["line_deep"] = blend(base["bg"], base["accent"], 0.16)
-    base["line_bright"] = blend(base["bg"], base["accent"], 0.30)
+    base["line_deep"] = blend(base["bg"], base["accent"], 0.14)
+    base["line_bright"] = blend(base["bg"], base["accent"], 0.28)
     base["muted_dim"] = blend(base["bg"], base["muted"], 0.62)
     base["text_bright"] = blend(base["text"], "#ffffff", 0.45)
     base["ring_1"] = blend(base["bg"], base["accent"], 0.10)
     base["ring_2"] = blend(base["bg"], base["accent"], 0.18)
     base["ring_3"] = blend(base["bg"], base["accent"], 0.28)
     base["accent_soft"] = blend(base["panel"], base["accent"], 0.20)
+    base["accent_hover"] = (
+        "#55a6ff"
+        if normalize_color(base["accent"]) == "#3185ff"
+        and normalize_color(base["accent_dim"]) == "#55a6ff"
+        else blend(base["accent"], "#ffffff", 0.22)
+    )
+    base["accent_fg"] = contrast_text(base["accent"], base["bg"], "#ffffff")
     base["gold_soft"] = blend(base["panel"], base["gold"], 0.18)
+    base["danger_soft"] = blend(base["panel"], base["red"], 0.18)
+    base["danger_hover"] = blend(base["panel"], base["red"], 0.28)
     return base
 
 
@@ -406,10 +471,13 @@ def _is_legacy_command_theme(value: Any) -> bool:
     """True, якщо збережена тема — стара стандартна палітра Command Deck."""
     if not isinstance(value, dict):
         return False
-    for key, legacy in _LEGACY_COMMAND_THEME.items():
-        if normalize_color(value.get(key)) != legacy:
-            return False
-    return True
+    for legacy_palette in (_LEGACY_COMMAND_THEME, _PREV_COMMAND_THEME):
+        if all(
+            normalize_color(value.get(key)) == legacy
+            for key, legacy in legacy_palette.items()
+        ):
+            return True
+    return False
 
 
 def load_customization(path: Path) -> dict[str, Any]:
@@ -456,26 +524,11 @@ WIDGET_COLOR_OPTIONS = (
     "disabledforeground",
 )
 
+_DERIVED_DEFAULT_THEME = derive_theme(DEFAULT_THEME)
 ROLE_BY_DEFAULT: dict[str, str] = {
-    "#07090f": "bg",
-    "#10141f": "panel",
-    "#171c28": "panel_alt",
-    "#0a0d14": "sidebar",
-    "#242a38": "line",
-    "#4d6bfe": "accent",
-    "#8fa6ff": "accent_dim",
-    "#ffcf6e": "gold",
-    "#eef1f8": "text",
-    "#8e99ae": "muted",
-    "#46e6a2": "green",
-    "#ff7b7b": "red",
-    "#121935": "line_deep",
-    "#1c2657": "line_bright",
-    "#5b6272": "muted_dim",
-    "#f6f7fb": "text_bright",
-    "#0e1327": "ring_1",
-    "#141b3a": "ring_2",
-    "#1b2452": "ring_3",
+    normalize_color(value): role
+    for role, value in _DERIVED_DEFAULT_THEME.items()
+    if role not in ("accent_fg",) and normalize_color(value)
 }
 
 

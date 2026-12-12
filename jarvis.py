@@ -66,6 +66,7 @@ from core.customization import (
     normalize_customization,
     render_custom_code,
     save_customization,
+    system_prefers_reduced_motion,
 )
 from core.automations import (
     AutomationError,
@@ -294,26 +295,31 @@ LOCAL_STORE_LOCK = threading.RLock()
 ICON_PATH = APP_DIR / "assets" / "jarvis.ico"
 
 # ── палітра ──────────────────────────────────────────────────────────────────
-# Плоский графіт + електричний синій; та сама мова, що на сайті.
-BG = "#07090F"
-PANEL = "#10141F"
-PANEL_ALT = "#171C28"
-SIDEBAR = "#0A0D14"
-LINE = "#242A38"
-CYAN = "#4D6BFE"
-CYAN_DIM = "#8FA6FF"
-GOLD = "#FFCF6E"
-TEXT = "#EEF1F8"
-MUTED = "#8E99AE"
-GREEN = "#46E6A2"
-RED = "#FF7B7B"
-LINE_DEEP = "#121935"
-LINE_BRIGHT = "#1C2657"
-MUTED_DIM = "#5B6272"
-TEXT_BRIGHT = "#F6F7FB"
-RING_1 = "#0E1327"
-RING_2 = "#141B3A"
-RING_3 = "#1B2452"
+# Похідні токени з єдиного джерела core.customization.DEFAULT_THEME.
+_INIT_THEME = derive_theme(DEFAULT_THEME)
+BG = _INIT_THEME["bg"]
+PANEL = _INIT_THEME["panel"]
+PANEL_ALT = _INIT_THEME["panel_alt"]
+SIDEBAR = _INIT_THEME["sidebar"]
+LINE = _INIT_THEME["line"]
+CYAN = _INIT_THEME["accent"]
+CYAN_DIM = _INIT_THEME["accent_dim"]
+ACCENT_HOVER = _INIT_THEME["accent_hover"]
+ACCENT_FG = _INIT_THEME["accent_fg"]
+GOLD = _INIT_THEME["gold"]
+TEXT = _INIT_THEME["text"]
+MUTED = _INIT_THEME["muted"]
+GREEN = _INIT_THEME["green"]
+RED = _INIT_THEME["red"]
+LINE_DEEP = _INIT_THEME["line_deep"]
+LINE_BRIGHT = _INIT_THEME["line_bright"]
+MUTED_DIM = _INIT_THEME["muted_dim"]
+TEXT_BRIGHT = _INIT_THEME["text_bright"]
+RING_1 = _INIT_THEME["ring_1"]
+RING_2 = _INIT_THEME["ring_2"]
+RING_3 = _INIT_THEME["ring_3"]
+DANGER_SOFT = _INIT_THEME["danger_soft"]
+DANGER_HOVER = _INIT_THEME["danger_hover"]
 
 # Шрифти підбираються під систему під час побудови вікна.
 UI_FONT = "Segoe UI"
@@ -5738,8 +5744,10 @@ class JarvisApp:
         self.cfg = load_config()
         self.customization = load_customization(CUSTOMIZATION_PATH)
         self.theme = derive_theme(self.customization.get("theme"))
-        self._animations_enabled = bool(
-            self.customization.get("layout", {}).get("animations", True)
+        self._reduced_motion = system_prefers_reduced_motion()
+        self._animations_enabled = (
+            bool(self.customization.get("layout", {}).get("animations", True))
+            and not self._reduced_motion
         )
         self._custom_active = False
         self._fade_counter = 0
@@ -5846,7 +5854,7 @@ class JarvisApp:
         self.root.title("J.A.R.V.I.S. · Command Deck")
         self.root.configure(bg=BG)
         self.root.geometry("1240x860")
-        self.root.minsize(920, 640)
+        self.root.minsize(360, 560)
         self.root.attributes("-topmost", bool(self.cfg.get("always_on_top")))
         try:
             if ICON_PATH.exists():
@@ -6080,9 +6088,31 @@ class JarvisApp:
         update_close.pack(side="right")
         update_close.bind("<Button-1>", lambda _e: self.update_banner.pack_forget())
 
-        self._hero = tk.Frame(main, bg=BG)
+        self.workspace_stage = tk.Frame(main, bg=BG)
+        self.workspace_stage.pack(fill="both", expand=True)
+        self.workspace_col = tk.Frame(self.workspace_stage, bg=BG)
+        self.workspace_col.place(relx=0.5, rely=0.0, anchor="n", width=760, relheight=1.0)
+
+        def _fit_workspace_col(_event=None) -> None:
+            try:
+                stage_w = self.workspace_stage.winfo_width()
+            except tk.TclError:
+                return
+            if stage_w <= 1:
+                col_w = 760
+            else:
+                gutter = 24 if stage_w >= 520 else 8
+                col_w = min(760, max(280, stage_w - gutter))
+            self.workspace_col.place_configure(
+                relx=0.5, rely=0.0, anchor="n", width=col_w, relheight=1.0,
+            )
+
+        self.workspace_stage.bind("<Configure>", _fit_workspace_col)
+        col = self.workspace_col
+
+        self._hero = tk.Frame(col, bg=BG)
         hero = self._hero
-        hero.pack(fill="x", padx=18, pady=(10, 4))
+        hero.pack(fill="x", padx=8, pady=(10, 4))
         self.reactor = tk.Canvas(
             hero, width=54, height=54, bg=BG, highlightthickness=0, bd=0,
         )
@@ -6108,7 +6138,7 @@ class JarvisApp:
 
         # ── кастомний блок, який малює код користувача ──────────────────────
         self.custom_panel = tk.Frame(
-            main, bg=PANEL, highlightthickness=1, highlightbackground=LINE,
+            col, bg=PANEL, highlightthickness=1, highlightbackground=LINE,
         )
         custom_head = tk.Frame(self.custom_panel, bg=PANEL)
         custom_head.pack(fill="x", padx=14, pady=(9, 0))
@@ -6127,9 +6157,9 @@ class JarvisApp:
 
         # ── стрічка діалогу ─────────────────────────────────────────────────
         self.log_frame = RoundedPanel(
-            main, radius=10, fill=PANEL, border=LINE, outer=BG,
+            col, radius=10, fill=PANEL, border=LINE, outer=BG,
         )
-        self.log_frame.pack(fill="both", expand=True, padx=18, pady=(4, 8))
+        self.log_frame.pack(fill="both", expand=True, padx=8, pady=(4, 8))
         log_body = self.log_frame.body
         log_head = tk.Frame(log_body, bg=PANEL)
         log_head.pack(fill="x", padx=14, pady=(10, 0))
@@ -6182,7 +6212,7 @@ class JarvisApp:
 
         # ── черга завдань ───────────────────────────────────────────────────
         self.queue_panel = tk.Frame(
-            main, bg=PANEL, highlightthickness=1, highlightbackground=LINE,
+            col, bg=PANEL, highlightthickness=1, highlightbackground=LINE,
         )
         queue_head = tk.Frame(self.queue_panel, bg=PANEL)
         queue_head.pack(fill="x", padx=14, pady=(9, 4))
@@ -6206,9 +6236,9 @@ class JarvisApp:
 
         # ── командний рядок ─────────────────────────────────────────────────
         self.composer = RoundedPanel(
-            main, radius=10, fill=PANEL, border=LINE, outer=BG, fit=True,
+            col, radius=10, fill=PANEL, border=LINE, outer=BG, fit=True,
         )
-        self.composer.pack(fill="x", padx=18, pady=(0, 8))
+        self.composer.pack(fill="x", padx=8, pady=(0, 8))
         composer_body = self.composer.body
         composer_head = tk.Frame(composer_body, bg=PANEL)
         composer_head.pack(fill="x", padx=12, pady=(8, 0))
@@ -6299,8 +6329,8 @@ class JarvisApp:
 
         self.send_btn = tk.Button(
             composer_actions, text="↑", command=self._on_send,
-            bg=CYAN, fg=BG, activebackground=CYAN_DIM,
-            activeforeground=BG, relief="flat", bd=0,
+            bg=CYAN, fg=ACCENT_FG, activebackground=ACCENT_HOVER,
+            activeforeground=ACCENT_FG, relief="flat", bd=0,
             font=(UI_FONT, 13, "bold"), padx=10, pady=2,
             cursor="hand2", highlightthickness=0, width=2,
         )
@@ -6379,26 +6409,26 @@ class JarvisApp:
                 self.topbar,
                 {"fill": "x", "padx": 18, "pady": (10, 0)},
             ),
-            "hero": (self._hero, {"fill": "x", "padx": 18, "pady": (10, 4)}),
+            "hero": (self._hero, {"fill": "x", "padx": 8, "pady": (10, 4)}),
             "log": (
                 self.log_frame,
-                {"fill": "both", "expand": True, "padx": 18, "pady": (4, 8)},
+                {"fill": "both", "expand": True, "padx": 8, "pady": (4, 8)},
             ),
             "queue": (
                 self.queue_panel,
-                {"fill": "x", "padx": 18, "pady": (0, 8)},
+                {"fill": "x", "padx": 8, "pady": (0, 8)},
             ),
             "custom": (
                 self.custom_panel,
-                {"fill": "x", "padx": 18, "pady": (0, 8)},
+                {"fill": "x", "padx": 8, "pady": (0, 8)},
             ),
             "composer": (
                 self.composer,
-                {"fill": "x", "padx": 18, "pady": (0, 8)},
+                {"fill": "x", "padx": 8, "pady": (0, 8)},
             ),
             "footer": (
                 self.footer,
-                {"fill": "x", "pady": (0, 0)},
+                {"fill": "x", "side": "bottom", "pady": (0, 0)},
             ),
         }
 
@@ -6418,6 +6448,7 @@ class JarvisApp:
     def _set_theme_globals(self, theme: dict[str, str]) -> None:
         """Оновлює модульні кольори, щоб нові віджети одразу були в темі."""
         global BG, PANEL, PANEL_ALT, SIDEBAR, LINE, CYAN, CYAN_DIM, GOLD
+        global ACCENT_HOVER, ACCENT_FG, DANGER_SOFT, DANGER_HOVER
         global TEXT, MUTED, GREEN, RED, LINE_DEEP, LINE_BRIGHT, MUTED_DIM
         global TEXT_BRIGHT, RING_1, RING_2, RING_3
         BG = theme["bg"]
@@ -6427,6 +6458,8 @@ class JarvisApp:
         LINE = theme["line"]
         CYAN = theme["accent"]
         CYAN_DIM = theme["accent_dim"]
+        ACCENT_HOVER = theme["accent_hover"]
+        ACCENT_FG = theme["accent_fg"]
         GOLD = theme["gold"]
         TEXT = theme["text"]
         MUTED = theme["muted"]
@@ -6439,6 +6472,8 @@ class JarvisApp:
         RING_1 = theme["ring_1"]
         RING_2 = theme["ring_2"]
         RING_3 = theme["ring_3"]
+        DANGER_SOFT = theme["danger_soft"]
+        DANGER_HOVER = theme["danger_hover"]
 
     def _apply_customization(self) -> None:
         """Застосовує тему, шрифти, макет, анімації та кастомний код."""
@@ -6450,6 +6485,15 @@ class JarvisApp:
         except Exception:
             logging.exception("Не вдалося застосувати тему")
         self.theme = theme
+        try:
+            self.send_btn.config(
+                bg=theme["accent"],
+                fg=theme["accent_fg"],
+                activebackground=theme["accent_hover"],
+                activeforeground=theme["accent_fg"],
+            )
+        except Exception:
+            pass
         fonts = self.customization.get("fonts") or {}
         try:
             apply_fonts(
@@ -6460,7 +6504,10 @@ class JarvisApp:
         except Exception:
             logging.exception("Не вдалося застосувати шрифти")
         layout = self.customization.get("layout") or {}
-        self._animations_enabled = bool(layout.get("animations", True))
+        self._reduced_motion = system_prefers_reduced_motion()
+        self._animations_enabled = (
+            bool(layout.get("animations", True)) and not self._reduced_motion
+        )
         self._apply_layout()
         self._render_custom_code()
         self._draw_accent_line()
@@ -6601,18 +6648,42 @@ class JarvisApp:
         visible = layout.get("main_visible") or {}
         compact = bool(layout.get("compact"))
 
+        stage = getattr(self, "workspace_stage", None)
+        if stage is not None:
+            try:
+                stage.pack_forget()
+            except tk.TclError:
+                pass
         for widget, _options in blocks.values():
             try:
                 widget.pack_forget()
             except tk.TclError:
                 pass
 
+        if "topbar" in blocks and visible.get("topbar", True):
+            widget, options = blocks["topbar"]
+            try:
+                widget.pack(**options)
+            except tk.TclError:
+                pass
+        if "footer" in blocks and visible.get("footer", True) and not compact:
+            widget, options = blocks["footer"]
+            try:
+                widget.pack(**options)
+            except tk.TclError:
+                pass
+        if stage is not None:
+            try:
+                stage.pack(fill="both", expand=True)
+            except tk.TclError:
+                pass
+
         for key in order:
-            if key not in blocks:
+            if key in ("topbar", "footer") or key not in blocks:
                 continue
             if not visible.get(key, True):
                 continue
-            if compact and key in ("hero", "footer"):
+            if compact and key == "hero":
                 continue
             if key == "queue" and not self.prompt_queue:
                 continue
@@ -8444,8 +8515,8 @@ class JarvisApp:
         ).pack(side="left")
         tk.Button(
             buttons, text="Вимкнути підключення", command=stop_bridge,
-            bg="#422127", fg="#FFAAAA", activebackground="#5A2931",
-            relief="flat", padx=12, pady=8, cursor="hand2",
+            bg=DANGER_SOFT, fg=RED, activebackground=DANGER_HOVER,
+            activeforeground=RED, relief="flat", padx=12, pady=8, cursor="hand2",
         ).pack(side="right")
 
     # ── підтвердження небезпечних дій ────────────────────────────────────────
@@ -8558,10 +8629,10 @@ class JarvisApp:
             btns,
             text="ДОЗВОЛИТИ",
             command=lambda: finish(True),
-            bg="#2F3E75",
-            fg=CYAN,
-            activebackground="#25304F",
-            activeforeground=CYAN,
+            bg=CYAN,
+            fg=ACCENT_FG,
+            activebackground=ACCENT_HOVER,
+            activeforeground=ACCENT_FG,
             relief="flat",
             bd=0,
             font=(UI_FONT, 10, "bold"),
@@ -8576,8 +8647,8 @@ class JarvisApp:
             command=lambda: finish(False),
             bg=PANEL,
             fg=MUTED,
-            activebackground="#25304F",
-            activeforeground=CYAN,
+            activebackground=PANEL_ALT,
+            activeforeground=TEXT,
             relief="flat",
             bd=0,
             font=(UI_FONT, 10),
@@ -8614,15 +8685,20 @@ class JarvisApp:
         if event is not None:
             event.set()
 
-    # ── анімація реактора ────────────────────────────────────────────────────
+    # ── стан реактора (без постійної анімації в простої) ─────────────────────
     def _animate(self) -> None:
-        self._t += 0.05
-        if self._animations_enabled:
+        busy = self.busy.is_set()
+        if busy and self._animations_enabled:
+            self._t += 0.08
             self._draw_reactor()
-            self._accent_phase = (self._accent_phase + 0.012) % 1.0
-            self._draw_accent_line()
-            self._pulse_status_dot()
-        self.root.after(33 if self._animations_enabled else 160, self._animate)
+            self.root.after(80, self._animate)
+        else:
+            if getattr(self, "_was_busy_anim", False):
+                self._draw_reactor()
+            self._was_busy_anim = False
+            self.root.after(220, self._animate)
+            return
+        self._was_busy_anim = busy
 
     def _draw_reactor(self) -> None:
         c = self.reactor
@@ -8632,7 +8708,11 @@ class JarvisApp:
         cx, cy = w / 2, h / 2
 
         busy = self.busy.is_set()
-        pulse = math.sin(self._t * (5.0 if busy else 2.2)) * (1.5 if busy else 0.8)
+        pulse = (
+            math.sin(self._t * 4.5) * 1.3
+            if (busy and self._animations_enabled)
+            else 0.0
+        )
         r = min(w, h) * 0.38 + pulse
 
         c.create_oval(
@@ -8648,16 +8728,17 @@ class JarvisApp:
             cx - r * 0.42, cy - r * 0.42, cx + r * 0.42, cy + r * 0.42,
             outline=CYAN_DIM, width=1,
         )
-        core = 3.0 + (1.2 * math.sin(self._t * 6) if busy else 0)
+        core = 3.0 + (1.0 * math.sin(self._t * 6) if (busy and self._animations_enabled) else 0)
         c.create_oval(
             cx - core, cy - core, cx + core, cy + core,
             fill=CYAN, outline="",
         )
-        angle = (self._t * (120 if busy else 30)) % 360
-        c.create_arc(
-            cx - r - 3, cy - r - 3, cx + r + 3, cy + r + 3,
-            start=angle, extent=54, style="arc", outline=CYAN_DIM, width=1,
-        )
+        if busy and self._animations_enabled:
+            angle = (self._t * 140) % 360
+            c.create_arc(
+                cx - r - 3, cy - r - 3, cx + r + 3, cy + r + 3,
+                start=angle, extent=54, style="arc", outline=CYAN_DIM, width=1,
+            )
 
     def _draw_accent_line(self) -> None:
         canvas = getattr(self, "_accent_canvas", None)
@@ -8672,12 +8753,6 @@ class JarvisApp:
         canvas.create_rectangle(0, 0, third, 2, fill=LINE_DEEP, outline="")
         canvas.create_rectangle(third, 0, third * 2, 2, fill=CYAN, outline="")
         canvas.create_rectangle(third * 2, 0, width, 2, fill=LINE_BRIGHT, outline="")
-        if self._animations_enabled:
-            x = int(self._accent_phase * width)
-            canvas.create_rectangle(
-                max(0, x - 46), 0, min(width, x + 46), 2,
-                fill=CYAN_DIM, outline="",
-            )
 
     def _pulse_status_dot(self) -> None:
         dot = getattr(self, "side_status_dot", None)
@@ -9444,7 +9519,7 @@ class JarvisApp:
             text = tk.Text(
                 body, bg=PANEL, fg=TEXT, relief="flat", wrap="word",
                 font=(UI_FONT, 11), padx=16, pady=14, bd=0,
-                insertbackground=TEXT, selectbackground="#2F3E75",
+                insertbackground=TEXT, selectbackground=self.theme.get("accent_soft", PANEL_ALT),
                 highlightthickness=1, highlightbackground=LINE,
                 yscrollcommand=scroll.set,
             )
@@ -9501,7 +9576,7 @@ class JarvisApp:
 
             tk.Button(
                 footer, text="ЗАКРИТИ", command=win.destroy,
-                bg=CYAN, fg=BG, activebackground=CYAN_DIM, activeforeground=BG,
+                bg=CYAN, fg=ACCENT_FG, activebackground=ACCENT_HOVER, activeforeground=ACCENT_FG,
                 relief="flat", bd=0, font=(UI_FONT, 9, "bold"),
                 padx=16, pady=7, cursor="hand2",
             ).pack(side="right", padx=(0, 8))
@@ -9533,14 +9608,14 @@ class JarvisApp:
             win.overrideredirect(True)
             win.attributes("-topmost", True)
             win.attributes("-alpha", 0.62)
-            win.configure(bg="#000000")
+            win.configure(bg=BG)
             win.geometry(f"{width}x{height}+0+0")
             try:
                 win.attributes("-disabled", True)
             except tk.TclError:
                 pass
 
-            canvas = tk.Canvas(win, bg="#000000", highlightthickness=0)
+            canvas = tk.Canvas(win, bg=BG, highlightthickness=0)
             canvas.pack(fill="both", expand=True)
             canvas.create_text(
                 width // 2, height // 2 - 34,
@@ -9555,14 +9630,14 @@ class JarvisApp:
             canvas.create_line(
                 width // 2 - 220, height // 2 + 48,
                 width // 2 + 220, height // 2 + 48,
-                fill="#24305C", width=1,
+                fill=LINE_BRIGHT, width=1,
             )
-            glow = canvas.create_line(0, 0, width, 0, fill="#1C2B63", width=24)
+            glow = canvas.create_line(0, 0, width, 0, fill=LINE_DEEP, width=24)
             line = canvas.create_line(0, 0, width, 0, fill=CYAN, width=3)
             steps = max(18, duration_ms // 16)
 
             def step(index: int = 0) -> None:
-                if not dialog.winfo_exists():
+                if not win.winfo_exists():
                     return
                 progress = min(1.0, index / steps)
                 y = int((height + 30) * progress)
@@ -10923,8 +10998,8 @@ class JarvisApp:
         buttons.pack(fill="x", padx=18, pady=14)
         tk.Button(
             buttons, text="Відкрити", command=open_selected,
-            bg=CYAN, fg=BG, activebackground=CYAN_DIM,
-            activeforeground=BG, relief="flat", padx=14, pady=7,
+            bg=CYAN, fg=ACCENT_FG, activebackground=ACCENT_HOVER,
+            activeforeground=ACCENT_FG, relief="flat", padx=14, pady=7,
         ).pack(side="left")
         tk.Button(
             buttons, text="Видалити", command=delete_selected,
@@ -11229,10 +11304,10 @@ class JarvisApp:
             model_picker, model_var,
             *[model_label(model_id) for model_id in initial_model_ids],
         )
-        model_box.config(bg=PANEL, fg=TEXT, activebackground="#25304F",
+        model_box.config(bg=PANEL, fg=TEXT, activebackground=PANEL_ALT,
                          activeforeground=CYAN, relief="flat", highlightthickness=0,
                          font=(MONO_FONT, 9), anchor="w")
-        model_box["menu"].config(bg=PANEL, fg=TEXT, activebackground="#25304F",
+        model_box["menu"].config(bg=PANEL, fg=TEXT, activebackground=PANEL_ALT,
                                  activeforeground=CYAN)
         model_box.pack(side="left", fill="x", expand=True)
         populate_model_menu(initial_model_ids)
@@ -11342,7 +11417,7 @@ class JarvisApp:
 
         refresh_free_button = tk.Button(
             model_picker, text="Оновити", command=refresh_free_models,
-            bg=PANEL, fg=CYAN, activebackground="#25304F",
+            bg=PANEL, fg=CYAN, activebackground=PANEL_ALT,
             activeforeground=CYAN, relief="flat", font=(UI_FONT, 8),
             padx=8, pady=5,
         )
@@ -11491,10 +11566,10 @@ class JarvisApp:
         ui_lang_box = tk.OptionMenu(
             win, ui_lang_var, *[label for _, label in i18n.UI_LANGUAGES]
         )
-        ui_lang_box.config(bg=PANEL, fg=TEXT, activebackground="#25304F",
+        ui_lang_box.config(bg=PANEL, fg=TEXT, activebackground=PANEL_ALT,
                            activeforeground=CYAN, relief="flat", highlightthickness=0,
                            font=(MONO_FONT, 9), anchor="w")
-        ui_lang_box["menu"].config(bg=PANEL, fg=TEXT, activebackground="#25304F",
+        ui_lang_box["menu"].config(bg=PANEL, fg=TEXT, activebackground=PANEL_ALT,
                                    activeforeground=CYAN)
         ui_lang_box.pack(fill="x", padx=18)
 
@@ -11507,10 +11582,10 @@ class JarvisApp:
                  font=(MONO_FONT, 9)).pack(anchor="w")
         lang_var = tk.StringVar(value=self.cfg.get("language", "uk-UA"))
         lang_box = tk.OptionMenu(left, lang_var, *LANGUAGES)
-        lang_box.config(bg=PANEL, fg=TEXT, activebackground="#25304F",
+        lang_box.config(bg=PANEL, fg=TEXT, activebackground=PANEL_ALT,
                         activeforeground=CYAN, relief="flat", highlightthickness=0,
                         font=(MONO_FONT, 9), anchor="w")
-        lang_box["menu"].config(bg=PANEL, fg=TEXT, activebackground="#25304F",
+        lang_box["menu"].config(bg=PANEL, fg=TEXT, activebackground=PANEL_ALT,
                                 activeforeground=CYAN)
         lang_box.pack(fill="x")
 
@@ -11520,10 +11595,10 @@ class JarvisApp:
                  font=(MONO_FONT, 9)).pack(anchor="w")
         voice_var = tk.StringVar(value=self.cfg.get("voice", VOICE_BY_LANG["uk-UA"]))
         voice_box = tk.OptionMenu(right, voice_var, *VOICES)
-        voice_box.config(bg=PANEL, fg=TEXT, activebackground="#25304F",
+        voice_box.config(bg=PANEL, fg=TEXT, activebackground=PANEL_ALT,
                          activeforeground=CYAN, relief="flat", highlightthickness=0,
                          font=(MONO_FONT, 9), anchor="w")
-        voice_box["menu"].config(bg=PANEL, fg=TEXT, activebackground="#25304F",
+        voice_box["menu"].config(bg=PANEL, fg=TEXT, activebackground=PANEL_ALT,
                                  activeforeground=CYAN)
         voice_box.pack(fill="x")
 
@@ -11730,7 +11805,7 @@ class JarvisApp:
             access,
             text="Небезпечні дії Jarvis попросить підтвердити.",
             bg=BG,
-            fg="#C97B7B",
+            fg=RED,
             font=(UI_FONT, 8),
         ).pack(anchor="w", padx=26)
 
@@ -11954,15 +12029,15 @@ class JarvisApp:
 
         btns = tk.Frame(footer, bg=BG)
         btns.pack(fill="x", padx=18, pady=(6, 10))
-        tk.Button(btns, text="ЗБЕРЕГТИ", command=save, bg="#4D6BFE", fg="#FFFFFF",
-                  activebackground="#25304F", activeforeground=CYAN, relief="flat",
+        tk.Button(btns, text="ЗБЕРЕГТИ", command=save, bg=CYAN, fg=ACCENT_FG,
+                  activebackground=ACCENT_HOVER, activeforeground=ACCENT_FG, relief="flat",
                   font=(UI_FONT, 10, "bold"), padx=18, pady=8).pack(side="right")
         tk.Button(btns, text="СКАСУВАТИ", command=dialog.destroy, bg=PANEL, fg=MUTED,
-                  activebackground="#25304F", activeforeground=CYAN, relief="flat",
+                  activebackground=PANEL_ALT, activeforeground=TEXT, relief="flat",
                   font=(UI_FONT, 10), padx=14, pady=8).pack(side="right", padx=(0, 8))
 
         tk.Label(win, text="Ключ зберігається локально у %APPDATA%\\Jarvis\\config.json",
-                 bg=BG, fg="#3A4150", font=(UI_FONT, 8)).pack(anchor="w", padx=18, pady=(4, 0))
+                 bg=BG, fg=MUTED_DIM, font=(UI_FONT, 8)).pack(anchor="w", padx=18, pady=(4, 0))
 
 
 # ── self-test ────────────────────────────────────────────────────────────────
