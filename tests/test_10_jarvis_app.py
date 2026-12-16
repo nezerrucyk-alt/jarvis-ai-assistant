@@ -21,6 +21,10 @@ class JarvisAppConstructTests(JarvisAppEnv):
         self.assertEqual(app.root.state(), "withdrawn")
         self.assertFalse(app.root.winfo_ismapped())
 
+    def test_window_title_includes_version(self) -> None:
+        app = self.make_app()
+        self.assertIn(self.jarvis.APP_VERSION, app.root.title())
+
     def test_customization_applies_and_persists(self) -> None:
         app = self.make_app()
         data = dict(app.customization)
