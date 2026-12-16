@@ -5844,6 +5844,9 @@ class JarvisApp:
     # ── інтерфейс ────────────────────────────────────────────────────────────
     def _build(self) -> None:
         global UI_FONT, MONO_FONT
+        self._sidebar_user_state: bool | None = None
+        self._sidebar_allowed = True
+        self._sidebar_overlay = False
         UI_FONT = _pick_font(
             ("Segoe UI Variable Text", "Segoe UI"), "Segoe UI"
         )
@@ -5867,8 +5870,58 @@ class JarvisApp:
         self.sidebar.pack(side="left", fill="y")
         self.sidebar.pack_propagate(False)
         tk.Frame(self.sidebar, bg=LINE, width=1).pack(side="right", fill="y")
-        side_inner = tk.Frame(self.sidebar, bg=SIDEBAR)
-        side_inner.pack(side="left", fill="both", expand=True)
+        self.side_footer = tk.Frame(self.sidebar, bg=SIDEBAR)
+        self.side_footer.pack(side="bottom", fill="x")
+        # Кнопка закриття висувної панелі: поза скролом, щоб була завжди видна.
+        self.sidebar_close_bar = tk.Frame(self.side_footer, bg=SIDEBAR)
+        tk.Label(
+            self.sidebar_close_bar, text="МЕНЮ", bg=SIDEBAR, fg=MUTED,
+            font=(MONO_FONT, 7, "bold"),
+        ).pack(side="left")
+        self.sidebar_close_btn = tk.Button(
+            self.sidebar_close_bar, text="✕", command=self._toggle_sidebar,
+            bg=SIDEBAR, fg=MUTED, activebackground=PANEL_ALT,
+            activeforeground=TEXT, relief="flat", bd=0,
+            font=(UI_FONT, 10), padx=8, pady=2, cursor="hand2",
+            highlightthickness=1, highlightbackground=SIDEBAR,
+            highlightcolor=CYAN, takefocus=True,
+        )
+        self.sidebar_close_btn.pack(side="right")
+        side_scroll = tk.Canvas(
+            self.sidebar, bg=SIDEBAR, highlightthickness=0, bd=0,
+        )
+        self._sidebar_canvas = side_scroll
+        self.sidebar_scrollbar = tk.Canvas(
+            self.sidebar, width=6, bg=SIDEBAR, highlightthickness=0, bd=0,
+        )
+        self._sidebar_scroll_view = (0.0, 1.0)
+        self._sidebar_scroll_drag = False
+        self._sidebar_scroll_grab = 0
+        self._sidebar_thumb = self.sidebar_scrollbar.create_rectangle(
+            1, 0, 5, 0, fill=LINE_BRIGHT, outline="",
+        )
+        self.sidebar_scrollbar.pack(side="right", fill="y", padx=(0, 4))
+        side_scroll.configure(yscrollcommand=self._on_sidebar_scroll)
+        side_scroll.pack(side="left", fill="both", expand=True)
+        self.sidebar_scrollbar.bind(
+            "<Configure>", lambda _e: self._draw_sidebar_scrollbar()
+        )
+        self.sidebar_scrollbar.bind("<Button-1>", self._on_sidebar_scroll_press)
+        self.sidebar_scrollbar.bind("<B1-Motion>", self._on_sidebar_scroll_drag)
+        self.sidebar_scrollbar.bind(
+            "<ButtonRelease-1>", self._on_sidebar_scroll_release
+        )
+        side_inner = tk.Frame(side_scroll, bg=SIDEBAR)
+        self._sidebar_window = side_scroll.create_window(
+            (0, 0), window=side_inner, anchor="nw",
+        )
+        side_inner.bind("<Configure>", self._on_sidebar_content_configure)
+        side_scroll.bind(
+            "<Configure>",
+            lambda event: side_scroll.itemconfigure(
+                self._sidebar_window, width=event.width
+            ),
+        )
         self.side_inner = side_inner
         self._sidebar_section_labels: dict[str, tk.Label] = {}
 
@@ -5896,12 +5949,46 @@ class JarvisApp:
             fill="x", padx=14, pady=(0, 2)
         )
 
+        # Пошук по розмовах; фільтрує список нижче без звернення до моделі.
+        self.sidebar_search_wrap = tk.Frame(side_inner, bg=SIDEBAR)
+        self.sidebar_search_wrap.pack(fill="x", padx=12, pady=(10, 0))
+        search_box = tk.Frame(
+            self.sidebar_search_wrap, bg=PANEL,
+            highlightthickness=1, highlightbackground=LINE,
+            highlightcolor=CYAN,
+        )
+        search_box.pack(fill="x")
+        tk.Label(
+            search_box, text="⌕", bg=PANEL, fg=MUTED, font=(UI_FONT, 10),
+        ).pack(side="left", padx=(8, 0))
+        self._sidebar_placeholder_text = self.tr("sidebar.search")
+        self.sidebar_search_var = tk.StringVar(
+            value=self._sidebar_placeholder_text
+        )
+        self.sidebar_search = tk.Entry(
+            search_box, textvariable=self.sidebar_search_var,
+            bg=PANEL, fg=MUTED, insertbackground=TEXT, relief="flat", bd=0,
+            font=(UI_FONT, 9), highlightthickness=0,
+        )
+        self.sidebar_search.pack(
+            side="left", fill="x", expand=True, padx=(6, 4), pady=6
+        )
+        self.sidebar_search.bind("<FocusIn>", self._on_sidebar_search_focus_in)
+        self.sidebar_search.bind("<FocusOut>", self._on_sidebar_search_focus_out)
+        self.sidebar_search.bind("<KeyRelease>", self._on_sidebar_search_key)
+        clear_search = tk.Label(
+            search_box, text="✕", bg=PANEL, fg=MUTED_DIM, cursor="hand2",
+            font=(UI_FONT, 8), padx=6,
+        )
+        clear_search.pack(side="right")
+        clear_search.bind("<Button-1>", self._on_sidebar_search_clear)
+
         def section(title: str) -> None:
             label = tk.Label(
                 side_inner, text=title, bg=SIDEBAR, fg=MUTED,
                 font=(MONO_FONT, 7, "bold"), anchor="w",
             )
-            label.pack(fill="x", padx=18, pady=(10, 4))
+            label.pack(fill="x", padx=18, pady=(8, 3))
             self._sidebar_section_labels[title] = label
 
         def nav(text: str, command, accent: bool = False):
@@ -5911,7 +5998,7 @@ class JarvisApp:
                 bg=SIDEBAR, fg=base_fg,
                 activebackground=PANEL_ALT, activeforeground=TEXT,
                 relief="flat", bd=0, anchor="w", font=(UI_FONT, 9),
-                padx=12, pady=5, cursor="hand2", highlightthickness=0,
+                padx=12, pady=4, cursor="hand2", highlightthickness=0,
             )
             button.pack(fill="x", padx=8, pady=1)
             button.bind(
@@ -5990,10 +6077,10 @@ class JarvisApp:
         ]
 
         side_card = RoundedPanel(
-            side_inner, radius=8, fill=PANEL, border=LINE, outer=SIDEBAR,
+            self.side_footer, radius=8, fill=PANEL, border=LINE, outer=SIDEBAR,
             fit=True,
         )
-        side_card.pack(side="bottom", fill="x", padx=12, pady=10)
+        side_card.pack(fill="x", padx=12, pady=10)
         self.side_bottom = side_card
         side_body = side_card.body
         status_row = tk.Frame(side_body, bg=PANEL)
@@ -6043,9 +6130,18 @@ class JarvisApp:
         topbar.pack_propagate(False)
         top_left = tk.Frame(topbar, bg=BG)
         top_left.pack(side="left", fill="y")
+        self.sidebar_toggle_btn = tk.Button(
+            top_left, text="☰", command=self._toggle_sidebar,
+            bg=BG, fg=MUTED, activebackground=PANEL_ALT, activeforeground=TEXT,
+            relief="flat", bd=0, font=(UI_FONT, 11), padx=7, pady=2,
+            cursor="hand2", highlightthickness=1,
+            highlightbackground=BG, highlightcolor=CYAN, takefocus=True,
+        )
+        self.sidebar_toggle_btn.pack(side="left", padx=(0, 8), pady=(1, 1))
         tab = tk.Frame(
             top_left, bg=PANEL, highlightthickness=1, highlightbackground=LINE,
         )
+        self._topbar_tab = tab
         tab.pack(side="left", fill="y", pady=(1, 1))
         tk.Label(
             tab, text="●", bg=PANEL, fg=CYAN, font=(UI_FONT, 7),
@@ -6106,6 +6202,12 @@ class JarvisApp:
             self.workspace_col.place_configure(
                 relx=0.5, rely=0.0, anchor="n", width=col_w, relheight=1.0,
             )
+            try:
+                self._welcome_sub.configure(
+                    wraplength=max(160, col_w - 90)
+                )
+            except (AttributeError, tk.TclError):
+                pass
 
         self.workspace_stage.bind("<Configure>", _fit_workspace_col)
         col = self.workspace_col
@@ -6159,7 +6261,6 @@ class JarvisApp:
         self.log_frame = RoundedPanel(
             col, radius=10, fill=PANEL, border=LINE, outer=BG,
         )
-        self.log_frame.pack(fill="both", expand=True, padx=8, pady=(4, 8))
         log_body = self.log_frame.body
         log_head = tk.Frame(log_body, bg=PANEL)
         log_head.pack(fill="x", padx=14, pady=(10, 0))
@@ -6238,7 +6339,8 @@ class JarvisApp:
         self.composer = RoundedPanel(
             col, radius=10, fill=PANEL, border=LINE, outer=BG, fit=True,
         )
-        self.composer.pack(fill="x", padx=8, pady=(0, 8))
+        # Композер резервує висоту першим, а стрічка діалогу стискається.
+        self.composer.pack(side="bottom", fill="x", padx=8, pady=(0, 8))
         composer_body = self.composer.body
         composer_head = tk.Frame(composer_body, bg=PANEL)
         composer_head.pack(fill="x", padx=12, pady=(8, 0))
@@ -6288,9 +6390,15 @@ class JarvisApp:
 
         composer_actions = tk.Frame(composer_body, bg=PANEL)
         composer_actions.pack(fill="x", padx=12, pady=(4, 8))
+        self._composer_actions = composer_actions
+        self._actions_meta = tk.Frame(composer_actions, bg=PANEL)
+        self._actions_meta.pack(side="left")
+        self._actions_tools = tk.Frame(composer_actions, bg=PANEL)
+        self._actions_tools.pack(side="right")
+        self._composer_stacked = False
 
         self.attach_btn = tk.Button(
-            composer_actions, text="＋", command=self._show_attach_menu,
+            self._actions_meta, text="＋", command=self._show_attach_menu,
             bg=PANEL, fg=MUTED, activebackground=PANEL_ALT,
             activeforeground=TEXT, relief="flat", bd=0,
             font=(UI_FONT, 13, "bold"), padx=6, pady=1,
@@ -6300,7 +6408,7 @@ class JarvisApp:
 
         self.speak_var = tk.BooleanVar(value=not bool(self.cfg.get("mute")))
         self._speak_check = tk.Checkbutton(
-            composer_actions, text=self.tr("composer.speak"),
+            self._actions_meta, text=self.tr("composer.speak"),
             variable=self.speak_var, bg=PANEL, fg=MUTED,
             selectcolor=PANEL_ALT, activebackground=PANEL_ALT,
             activeforeground=TEXT, highlightthickness=0, bd=0,
@@ -6310,7 +6418,7 @@ class JarvisApp:
         )
         self._speak_check.pack(side="left", padx=(2, 4))
         self.mic_btn = tk.Button(
-            composer_actions, text=f"◉  {self.tr('composer.voice')}", command=self._on_mic,
+            self._actions_meta, text=f"◉  {self.tr('composer.voice')}", command=self._on_mic,
             bg=PANEL, fg=MUTED, activebackground=PANEL_ALT,
             activeforeground=TEXT, relief="flat", bd=0,
             font=(UI_FONT, 8), padx=6, pady=4,
@@ -6318,7 +6426,7 @@ class JarvisApp:
         )
         self.mic_btn.pack(side="left")
         self.economy_btn = tk.Button(
-            composer_actions, text=self.tr("composer.economy"),
+            self._actions_meta, text=self.tr("composer.economy"),
             command=self._toggle_token_saver,
             bg=PANEL, fg=MUTED, activebackground=PANEL_ALT,
             activeforeground=CYAN, relief="flat", bd=0,
@@ -6328,7 +6436,7 @@ class JarvisApp:
         self.economy_btn.pack(side="left", padx=(6, 0))
 
         self.send_btn = tk.Button(
-            composer_actions, text="↑", command=self._on_send,
+            self._actions_tools, text="↑", command=self._on_send,
             bg=CYAN, fg=ACCENT_FG, activebackground=ACCENT_HOVER,
             activeforeground=ACCENT_FG, relief="flat", bd=0,
             font=(UI_FONT, 13, "bold"), padx=10, pady=2,
@@ -6336,7 +6444,7 @@ class JarvisApp:
         )
         self.send_btn.pack(side="right", padx=(6, 0))
         self.queue_btn = tk.Button(
-            composer_actions, text=self.tr("composer.queue"), command=self._enqueue_current,
+            self._actions_tools, text=self.tr("composer.queue"), command=self._enqueue_current,
             bg=PANEL, fg=GOLD, activebackground=PANEL_ALT,
             activeforeground=GOLD, relief="flat", bd=0,
             font=(UI_FONT, 8), padx=7, pady=4, cursor="hand2",
@@ -6349,7 +6457,7 @@ class JarvisApp:
             mode_key = "natural"
         self.mode_var = tk.StringVar(value=RESPONSE_MODES[mode_key]["label"])
         self.mode_btn = tk.Button(
-            composer_actions, textvariable=self.mode_var, command=self._show_mode_menu,
+            self._actions_tools, textvariable=self.mode_var, command=self._show_mode_menu,
             bg=PANEL, fg=MUTED, activebackground=PANEL_ALT,
             activeforeground=TEXT, relief="flat", bd=0,
             font=(MONO_FONT, 8), padx=7, pady=4, cursor="hand2",
@@ -6362,13 +6470,23 @@ class JarvisApp:
             value=f"{self._short_model_label(current_model)}  ▾"
         )
         self.model_btn = tk.Button(
-            composer_actions, textvariable=self.model_var, command=self._show_model_menu,
+            self._actions_tools, textvariable=self.model_var, command=self._show_model_menu,
             bg=PANEL, fg=MUTED, activebackground=PANEL_ALT,
             activeforeground=TEXT, relief="flat", bd=0,
             font=(MONO_FONT, 8), padx=7, pady=4, cursor="hand2",
-            width=20, highlightthickness=0,
+            highlightthickness=0,
         )
         self.model_btn.pack(side="right", padx=(4, 0))
+
+        self.log_frame.pack(
+            side="top", fill="both", expand=True, padx=8, pady=(4, 8),
+        )
+        # Явно тримаємо композер першим у порядку пакування, щоб він не
+        # втрачав висоту на користь стрічки діалогу в низьких вікнах.
+        self.composer.pack_configure(
+            side="bottom", fill="x", padx=8, pady=(0, 8),
+            before=self.log_frame,
+        )
 
         # ── нижня смуга стану ───────────────────────────────────────────────
         self.footer = tk.Frame(main, bg=PANEL, height=28)
@@ -6387,22 +6505,27 @@ class JarvisApp:
             font=(UI_FONT, 8),
         )
         self.status.pack(side="left", pady=4)
-        tk.Label(
+        self.footer_brand = tk.Label(
             footer_body, text="MULTI-PROVIDER AI", bg=PANEL, fg=MUTED_DIM,
             font=(MONO_FONT, 7),
-        ).pack(side="left", padx=(10, 0), pady=4)
-        tk.Label(
+        )
+        self.footer_brand.pack(side="left", padx=(10, 0), pady=4)
+        self.footer_privacy = tk.Label(
             footer_body, text="PRIVATE BY DEFAULT · LOCAL HISTORY",
             bg=PANEL, fg=MUTED_DIM, font=(MONO_FONT, 7),
-        ).pack(side="right", pady=4)
-        tk.Label(
+        )
+        self.footer_privacy.pack(side="right", pady=4)
+        self._footer_version = tk.Label(
             footer_body, text=f"v{APP_VERSION}", bg=PANEL, fg=MUTED,
             font=(MONO_FONT, 7),
-        ).pack(side="right", padx=(0, 12), pady=4)
+        )
+        self._footer_version.pack(side="right", padx=(0, 12), pady=4)
 
         self.root.bind("<space>", self._on_space)
         self.root.bind("<Escape>", self._on_escape)
         self.root.bind("<Control-Return>", self._on_enqueue_shortcut)
+        self.root.bind("<Control-b>", self._on_toggle_sidebar_shortcut)
+        self.root.bind("<Configure>", self._on_root_configure, add="+")
 
         self._main_blocks = {
             "topbar": (
@@ -6424,7 +6547,7 @@ class JarvisApp:
             ),
             "composer": (
                 self.composer,
-                {"fill": "x", "padx": 8, "pady": (0, 8)},
+                {"fill": "x", "side": "bottom", "padx": 8, "pady": (0, 8)},
             ),
             "footer": (
                 self.footer,
@@ -6565,6 +6688,7 @@ class JarvisApp:
 
     def _apply_sidebar_layout(self) -> None:
         layout = self.customization.get("layout") or {}
+        self._sidebar_allowed = bool(layout.get("sidebar_enabled", True))
         visible = layout.get("sidebar_visible") or {}
         sequence = getattr(self, "_sidebar_sequence", [])
         sidebar = getattr(self, "sidebar", None)
@@ -6602,7 +6726,9 @@ class JarvisApp:
             for kind, key, widget in sequence
             if kind == "item" and widget is not None
         }
+        # Історія — одразу під пошуком, як у чат-орієнтованих застосунках.
         sections = (
+            ("RECENT", ("history",)),
             ("CORE", ("voice", "scan", "translate", "new_chat", "clipboard", "briefing")),
             (
                 "SYSTEM",
@@ -6611,7 +6737,6 @@ class JarvisApp:
                     "reminders", "automations", "organizer", "plugins", "gaming",
                 ),
             ),
-            ("RECENT", ("history",)),
         )
 
         for title, items in sections:
@@ -6621,7 +6746,7 @@ class JarvisApp:
             label = self._sidebar_section_labels.get(title)
             if label is not None:
                 try:
-                    label.pack(fill="x", padx=18, pady=(10, 4))
+                    label.pack(fill="x", padx=18, pady=(8, 3))
                 except tk.TclError:
                     pass
             visible_items.sort(key=lambda key: rank.get(key, 999))
@@ -6638,6 +6763,375 @@ class JarvisApp:
                     widget.pack(fill="x", padx=8, pady=1)
                 except tk.TclError:
                     pass
+
+        self._sync_sidebar_visibility()
+        if sidebar is not None:
+            self._bind_sidebar_wheel(sidebar)
+            self._bind_sidebar_actions(sidebar)
+
+    # ── сайдбар: згортання, пошук, адаптивність ──────────────────────────────
+    def _sidebar_should_show(self, width: int | None = None) -> bool:
+        if not getattr(self, "_sidebar_allowed", True):
+            return False
+        if self._sidebar_user_state is not None:
+            return bool(self._sidebar_user_state)
+        if width is None:
+            try:
+                width = self.root.winfo_width()
+            except tk.TclError:
+                width = 1
+        # Ширина 1 означає, що вікно ще не змаплене: не ховаємо панель даремно.
+        return width <= 1 or width >= 900
+
+    def _sync_sidebar_visibility(self, width: int | None = None) -> None:
+        sidebar = getattr(self, "sidebar", None)
+        if sidebar is None:
+            return
+        if width is None:
+            try:
+                width = self.root.winfo_width()
+            except tk.TclError:
+                width = 1
+        try:
+            was_shown = bool(sidebar.winfo_manager())
+            should_show = self._sidebar_should_show(width)
+            overlay = bool(should_show and 1 < width < 900)
+            if should_show and overlay:
+                if sidebar.winfo_manager() != "place":
+                    sidebar.pack_forget()
+                    sidebar.place(x=0, y=0, relheight=1.0, width=252)
+                sidebar.lift()
+            elif should_show:
+                if sidebar.winfo_manager() != "pack":
+                    sidebar.place_forget()
+                    main_frame = getattr(self, "main_frame", None)
+                    try:
+                        sidebar.pack(side="left", fill="y", before=main_frame)
+                    except tk.TclError:
+                        sidebar.pack(side="left", fill="y")
+            elif sidebar.winfo_manager():
+                sidebar.pack_forget()
+                sidebar.place_forget()
+            if should_show and not was_shown:
+                try:
+                    self.root.after_idle(self._reset_sidebar_scroll)
+                except tk.TclError:
+                    pass
+            self._sidebar_overlay = overlay
+        except tk.TclError:
+            pass
+        self._update_sidebar_close()
+        self._update_sidebar_toggle()
+
+    def _update_sidebar_close(self) -> None:
+        bar = getattr(self, "sidebar_close_bar", None)
+        if bar is None:
+            return
+        try:
+            if getattr(self, "_sidebar_overlay", False):
+                if not bar.winfo_manager():
+                    card = getattr(self, "side_card", None)
+                    if card is not None:
+                        bar.pack(
+                            fill="x", padx=12, pady=(8, 0), before=card
+                        )
+                    else:
+                        bar.pack(fill="x", padx=12, pady=(8, 0))
+            elif bar.winfo_manager():
+                bar.pack_forget()
+        except tk.TclError:
+            pass
+
+    def _bind_sidebar_actions(self, widget) -> None:
+        try:
+            if (
+                isinstance(widget, tk.Button)
+                and not getattr(widget, "_sidebar_close_bound", False)
+            ):
+                widget._sidebar_close_bound = True
+                widget.bind(
+                    "<ButtonRelease-1>", self._on_sidebar_button_release,
+                    add="+",
+                )
+        except tk.TclError:
+            return
+        for child in widget.winfo_children():
+            self._bind_sidebar_actions(child)
+
+    def _on_sidebar_button_release(self, _event=None) -> None:
+        if not getattr(self, "_sidebar_overlay", False):
+            return
+        self._sidebar_user_state = False
+        try:
+            self.root.after_idle(self._sync_sidebar_visibility)
+        except tk.TclError:
+            pass
+
+    def _update_sidebar_toggle(self) -> None:
+        button = getattr(self, "sidebar_toggle_btn", None)
+        if button is None:
+            return
+        try:
+            if not getattr(self, "_sidebar_allowed", True):
+                button.pack_forget()
+                return
+            tab = getattr(self, "_topbar_tab", None)
+            if not button.winfo_manager():
+                if tab is not None:
+                    button.pack(
+                        side="left", padx=(0, 8), pady=(1, 1), before=tab
+                    )
+                else:
+                    button.pack(side="left", padx=(0, 8), pady=(1, 1))
+            sidebar = getattr(self, "sidebar", None)
+            shown = bool(sidebar is not None and sidebar.winfo_manager())
+            button.config(
+                fg=TEXT if shown else MUTED,
+                bg=BG,
+                activeforeground=TEXT,
+            )
+        except tk.TclError:
+            pass
+
+    def _toggle_sidebar(self) -> None:
+        if not getattr(self, "_sidebar_allowed", True):
+            return
+        sidebar = getattr(self, "sidebar", None)
+        if sidebar is None:
+            return
+        self._sidebar_user_state = not bool(sidebar.winfo_manager())
+        self._sync_sidebar_visibility()
+
+    def _on_toggle_sidebar_shortcut(self, _event=None):
+        self._toggle_sidebar()
+        return "break"
+
+    def _on_root_configure(self, event) -> None:
+        if getattr(event, "widget", None) is not self.root:
+            return
+        width = getattr(event, "width", None)
+        self._apply_responsive_chrome(width)
+        self._sync_sidebar_visibility(width)
+
+    def _apply_responsive_chrome(self, width: int | None = None) -> None:
+        if width is None:
+            try:
+                width = self.root.winfo_width()
+            except tk.TclError:
+                width = 1240
+        if width <= 1:
+            width = 1240
+        try:
+            privacy = getattr(self, "footer_privacy", None)
+            version = getattr(self, "_footer_version", None)
+            if privacy is not None:
+                if width < 760:
+                    privacy.pack_forget()
+                elif not privacy.winfo_manager():
+                    if version is not None:
+                        privacy.pack(side="right", pady=4, before=version)
+                    else:
+                        privacy.pack(side="right", pady=4)
+            brand = getattr(self, "footer_brand", None)
+            if brand is not None:
+                if width < 560:
+                    brand.pack_forget()
+                elif not brand.winfo_manager():
+                    brand.pack(side="left", padx=(10, 0), pady=4)
+            hint = getattr(self, "_composer_hint", None)
+            if hint is not None:
+                if width < 720:
+                    hint.pack_forget()
+                elif not hint.winfo_manager():
+                    hint.pack(side="right")
+            chip = getattr(self, "provider_chip", None)
+            if chip is not None:
+                if width < 640:
+                    chip.pack_forget()
+                elif not chip.winfo_manager():
+                    chip.pack(side="right", pady=(3, 3))
+            meta = getattr(self, "_actions_meta", None)
+            tools = getattr(self, "_actions_tools", None)
+            if meta is not None and tools is not None:
+                stacked = width < 620
+                if stacked != getattr(self, "_composer_stacked", False):
+                    self._composer_stacked = stacked
+                    meta.pack_forget()
+                    tools.pack_forget()
+                    if stacked:
+                        meta.pack(side="top", fill="x", pady=(0, 4))
+                        tools.pack(side="top", fill="x")
+                    else:
+                        meta.pack(side="left")
+                        tools.pack(side="right")
+        except tk.TclError:
+            pass
+
+    def _reset_sidebar_scroll(self) -> None:
+        canvas = getattr(self, "_sidebar_canvas", None)
+        if canvas is None:
+            return
+        try:
+            canvas.yview_moveto(0.0)
+            self._on_sidebar_content_configure()
+        except tk.TclError:
+            pass
+
+    def _on_sidebar_content_configure(self, _event=None) -> None:
+        canvas = getattr(self, "_sidebar_canvas", None)
+        if canvas is None:
+            return
+        try:
+            canvas.configure(scrollregion=canvas.bbox("all"))
+            self._draw_sidebar_scrollbar()
+        except tk.TclError:
+            pass
+
+    def _sidebar_thumb_bounds(self) -> tuple[float, float]:
+        bar = getattr(self, "sidebar_scrollbar", None)
+        if bar is None:
+            return (0.0, 0.0)
+        height = bar.winfo_height()
+        first, last = self._sidebar_scroll_view
+        if height <= 2:
+            return (0.0, 0.0)
+        top = first * height
+        bottom = max(top + 20.0, last * height)
+        return (top, min(bottom, height))
+
+    def _draw_sidebar_scrollbar(self) -> None:
+        bar = getattr(self, "sidebar_scrollbar", None)
+        if bar is None:
+            return
+        try:
+            first, last = self._sidebar_scroll_view
+            if last - first >= 0.999:
+                bar.itemconfigure(self._sidebar_thumb, state="hidden")
+                return
+            top, bottom = self._sidebar_thumb_bounds()
+            bar.coords(self._sidebar_thumb, 1, top, 5, bottom)
+            bar.itemconfigure(self._sidebar_thumb, state="normal")
+        except tk.TclError:
+            pass
+
+    def _on_sidebar_scroll(self, first, last) -> None:
+        try:
+            self._sidebar_scroll_view = (float(first), float(last))
+        except (TypeError, ValueError):
+            self._sidebar_scroll_view = (0.0, 1.0)
+        self._draw_sidebar_scrollbar()
+
+    def _on_sidebar_scroll_press(self, event) -> str:
+        bar = getattr(self, "sidebar_scrollbar", None)
+        if bar is None:
+            return "break"
+        top, bottom = self._sidebar_thumb_bounds()
+        self._sidebar_scroll_drag = True
+        if top <= event.y <= bottom:
+            self._sidebar_scroll_grab = int(event.y - top)
+        else:
+            self._sidebar_scroll_grab = int((bottom - top) / 2)
+            self._on_sidebar_scroll_drag(event)
+        return "break"
+
+    def _on_sidebar_scroll_drag(self, event) -> str:
+        bar = getattr(self, "sidebar_scrollbar", None)
+        canvas = getattr(self, "_sidebar_canvas", None)
+        if bar is None or canvas is None or not self._sidebar_scroll_drag:
+            return "break"
+        try:
+            height = bar.winfo_height()
+            first, last = self._sidebar_scroll_view
+            visible = max(last - first, 0.05)
+            thumb = max(20.0, visible * height)
+            max_top = max(1.0, height - thumb)
+            top = min(max(0.0, event.y - self._sidebar_scroll_grab), max_top)
+            fraction = top / max_top * (1.0 - visible)
+            canvas.yview_moveto(max(0.0, min(1.0, fraction)))
+        except tk.TclError:
+            pass
+        return "break"
+
+    def _on_sidebar_scroll_release(self, _event=None) -> str:
+        self._sidebar_scroll_drag = False
+        return "break"
+
+    def _bind_sidebar_wheel(self, widget) -> None:
+        try:
+            widget.bind("<MouseWheel>", self._on_sidebar_wheel)
+        except tk.TclError:
+            return
+        for child in widget.winfo_children():
+            self._bind_sidebar_wheel(child)
+
+    def _on_sidebar_wheel(self, event) -> None:
+        canvas = getattr(self, "_sidebar_canvas", None)
+        sidebar = getattr(self, "sidebar", None)
+        if canvas is None or sidebar is None:
+            return
+        try:
+            if not sidebar.winfo_ismapped() or not canvas.winfo_exists():
+                return
+            x, y = self.root.winfo_pointerxy()
+            left, top = sidebar.winfo_rootx(), sidebar.winfo_rooty()
+            if not (
+                left <= x < left + sidebar.winfo_width()
+                and top <= y < top + sidebar.winfo_height()
+            ):
+                return
+            delta = int(getattr(event, "delta", 0) or 0)
+            if delta:
+                canvas.yview_scroll(-1 if delta > 0 else 1, "units")
+        except tk.TclError:
+            pass
+
+    def _sidebar_query(self) -> str:
+        try:
+            raw = self.sidebar_search_var.get().strip()
+        except (AttributeError, tk.TclError):
+            return ""
+        if raw == getattr(self, "_sidebar_placeholder_text", ""):
+            return ""
+        return raw
+
+    def _on_sidebar_search_focus_in(self, _event=None) -> None:
+        try:
+            value = self.sidebar_search_var.get()
+            if value == self._sidebar_placeholder_text:
+                self.sidebar_search_var.set("")
+            self.sidebar_search.config(fg=TEXT)
+        except (AttributeError, tk.TclError):
+            pass
+
+    def _on_sidebar_search_focus_out(self, _event=None) -> None:
+        try:
+            if not self.sidebar_search_var.get().strip():
+                self.sidebar_search_var.set(self._sidebar_placeholder_text)
+                self.sidebar_search.config(fg=MUTED)
+        except (AttributeError, tk.TclError):
+            pass
+        self._render_history_sidebar()
+
+    def _on_sidebar_search_key(self, _event=None) -> None:
+        self._render_history_sidebar()
+
+    def _on_sidebar_search_clear(self, _event=None) -> str:
+        try:
+            self.sidebar_search_var.set("")
+            self.sidebar_search.config(fg=TEXT)
+            self.sidebar_search.focus_set()
+        except (AttributeError, tk.TclError):
+            pass
+        self._render_history_sidebar()
+        return "break"
+
+    @staticmethod
+    def _chat_search_text(chat: dict) -> str:
+        parts = [str(chat.get("title") or "")]
+        for item in (chat.get("messages") or []):
+            if isinstance(item, dict):
+                parts.append(str(item.get("text") or ""))
+        return " ".join(parts).casefold()
 
     def _apply_main_layout(self) -> None:
         blocks = getattr(self, "_main_blocks", {})
@@ -6678,8 +7172,21 @@ class JarvisApp:
             except tk.TclError:
                 pass
 
+        # Композер завжди якорить низ колонки й резервує висоту до того,
+        # як стрічка діалогу з expand=True забере залишок простору.
+        if (
+            "composer" in blocks
+            and "composer" in order
+            and visible.get("composer", True)
+        ):
+            widget, options = blocks["composer"]
+            try:
+                widget.pack(**options)
+            except tk.TclError:
+                pass
+
         for key in order:
-            if key in ("topbar", "footer") or key not in blocks:
+            if key in ("topbar", "footer", "composer") or key not in blocks:
                 continue
             if not visible.get(key, True):
                 continue
@@ -7469,6 +7976,9 @@ class JarvisApp:
         return "break"
 
     def _on_escape(self, _event=None):
+        if getattr(self, "_sidebar_overlay", False):
+            self._sidebar_user_state = False
+            self._sync_sidebar_visibility()
         self.cancel.set()
         self.voice.stop()
         self.set_status("Скасовано, сер.", MUTED)
@@ -7600,6 +8110,16 @@ class JarvisApp:
         for key, button in getattr(self, "sidebar_buttons", {}).items():
             if key in icons:
                 button.config(text=f"{icons[key]}   {labels.get(key, key)}")
+        search_var = getattr(self, "sidebar_search_var", None)
+        if search_var is not None:
+            previous = getattr(self, "_sidebar_placeholder_text", "")
+            self._sidebar_placeholder_text = self.tr("sidebar.search")
+            try:
+                if search_var.get().strip() in ("", previous):
+                    search_var.set(self._sidebar_placeholder_text)
+                    self.sidebar_search.config(fg=MUTED)
+            except tk.TclError:
+                pass
         try:
             self.side_status_label.config(text=self.tr("status.system_ready"))
         except Exception:  # noqa: BLE001
@@ -7928,11 +8448,18 @@ class JarvisApp:
             for child in container.winfo_children():
                 child.destroy()
             current_id = (self.current_chat or {}).get("id")
+            query = self._sidebar_query().casefold()
             chats = [
                 chat for chat in self._sorted_chats()
                 if not self._chat_is_empty(chat)
             ]
-            for chat in chats[:RECENT_CHATS_LIMIT]:
+            if query:
+                chats = [
+                    chat for chat in chats
+                    if query in self._chat_search_text(chat)
+                ]
+            limit = 8 if query else RECENT_CHATS_LIMIT
+            for chat in chats[:limit]:
                 title = self._chat_preview(chat.get("title") or "") or "Нова розмова"
                 if len(title) > 30:
                     title = title[:29].rstrip() + "…"
@@ -7967,6 +8494,14 @@ class JarvisApp:
                         bg=bg, fg=fg
                     ),
                 )
+            if query and not chats:
+                tk.Label(
+                    container, text=self.tr("sidebar.no_results"),
+                    bg=SIDEBAR, fg=MUTED_DIM, font=(UI_FONT, 8),
+                    anchor="w", padx=10, pady=4,
+                ).pack(fill="x")
+            self._bind_sidebar_wheel(container)
+            self._bind_sidebar_actions(container)
         except tk.TclError:
             pass
 
