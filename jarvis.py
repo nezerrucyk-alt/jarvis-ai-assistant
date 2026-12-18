@@ -5837,6 +5837,13 @@ class JarvisApp:
         self._watch_thread = None
         self._watch_stop = None
         self._downloads_snapshot = {}
+        self._last_user_prompt: str = ""
+        self._last_user_attachments: list[dict] = []
+        self._last_user_speak: bool = False
+        self._last_error_prompt: tuple[str, bool, list[dict]] | None = None
+        self._auto_scroll_enabled: bool = True
+        self._log_action_widgets: list[tk.Widget] = []
+        self._last_regen_btn: tk.Button | None = None
 
         self._build()
         self._apply_customization()
@@ -6329,6 +6336,85 @@ class JarvisApp:
             "sys", foreground=MUTED_DIM, font=(UI_FONT, 9, "italic"),
             spacing1=3, spacing3=3,
         )
+        self.log.tag_configure(
+            "md_h1", foreground=TEXT_BRIGHT, font=(UI_FONT, 13, "bold"),
+            spacing1=8, spacing3=4,
+        )
+        self.log.tag_configure(
+            "md_h2", foreground=TEXT_BRIGHT, font=(UI_FONT, 11, "bold"),
+            spacing1=6, spacing3=3,
+        )
+        self.log.tag_configure(
+            "md_bold", foreground=TEXT_BRIGHT, font=(UI_FONT, 10, "bold"),
+        )
+        self.log.tag_configure(
+            "md_italic", foreground=TEXT, font=(UI_FONT, 10, "italic"),
+        )
+        self.log.tag_configure(
+            "md_code_inline", foreground=CYAN_DIM, background=PANEL_ALT,
+            font=(MONO_FONT, 9),
+        )
+        self.log.tag_configure(
+            "md_code_block", foreground=TEXT, background=BG,
+            font=(MONO_FONT, 9), lmargin1=14, lmargin2=14, rmargin=12,
+            spacing1=1, spacing3=1,
+        )
+        self.log.tag_configure("md_kw", foreground=CYAN_DIM, background=BG, font=(MONO_FONT, 9, "bold"))
+        self.log.tag_configure("md_str", foreground=GREEN, background=BG, font=(MONO_FONT, 9))
+        self.log.tag_configure("md_num", foreground=GOLD, background=BG, font=(MONO_FONT, 9))
+        self.log.tag_configure("md_cmt", foreground=MUTED, background=BG, font=(MONO_FONT, 9, "italic"))
+        self.log.tag_configure("md_list", foreground=TEXT, font=(UI_FONT, 10), lmargin1=16, lmargin2=28)
+
+        # Wrap scrollbar redraw so we can toggle "scroll to bottom" button.
+        _orig_yscroll = self.log.cget("yscrollcommand")
+
+        def _wrapped_yscroll(first, last) -> None:
+            try:
+                self.log.tk.call(_orig_yscroll, first, last)
+            except tk.TclError:
+                pass
+            self._update_scroll_bottom_btn(float(last))
+
+        self.log.config(yscrollcommand=_wrapped_yscroll)
+
+        self._scroll_bottom_btn = tk.Button(
+            text_wrap, text=self.tr("chat.scroll_bottom"),
+            command=self._scroll_log_to_bottom,
+            bg=PANEL_ALT, fg=TEXT, activebackground=CYAN,
+            activeforeground=ACCENT_FG, relief="flat", bd=0,
+            font=(UI_FONT, 8, "bold"), padx=10, pady=4,
+            cursor="hand2", highlightthickness=1, highlightbackground=LINE,
+            highlightcolor=CYAN,
+        )
+
+        # Clear generating / error states inside chat panel.
+        self._generating_bar = tk.Frame(
+            log_body, bg=PANEL_ALT, highlightthickness=1, highlightbackground=LINE,
+        )
+        self._generating_label = tk.Label(
+            self._generating_bar, text=f"●  {self.tr('chat.generating')}",
+            bg=PANEL_ALT, fg=CYAN_DIM, font=(UI_FONT, 8), anchor="w",
+            padx=12, pady=5,
+        )
+        self._generating_label.pack(side="left", fill="x", expand=True)
+
+        self._error_bar = tk.Frame(
+            log_body, bg=DANGER_SOFT, highlightthickness=1, highlightbackground=RED,
+        )
+        self._error_label = tk.Label(
+            self._error_bar, text="", bg=DANGER_SOFT, fg=RED,
+            font=(UI_FONT, 8), anchor="w", justify="left",
+            wraplength=520, padx=12, pady=5,
+        )
+        self._error_label.pack(side="left", fill="x", expand=True)
+        self._retry_btn = tk.Button(
+            self._error_bar, text=self.tr("chat.retry"),
+            command=self._retry_last_error,
+            bg=PANEL, fg=TEXT, activebackground=CYAN, activeforeground=ACCENT_FG,
+            relief="flat", bd=0, font=(UI_FONT, 8, "bold"),
+            padx=10, pady=3, cursor="hand2", highlightthickness=0,
+        )
+        self._retry_btn.pack(side="right", padx=8, pady=4)
 
         # ── черга завдань ───────────────────────────────────────────────────
         self.queue_panel = tk.Frame(
@@ -6627,6 +6713,22 @@ class JarvisApp:
         except Exception:
             logging.exception("Не вдалося застосувати тему")
         self.theme = theme
+        try:
+            self.log.tag_configure(
+                "md_code_inline", foreground=theme["accent_dim"], background=theme["panel_alt"],
+            )
+            self.log.tag_configure(
+                "md_code_block", foreground=theme["text"], background=theme["bg"],
+            )
+            self.log.tag_configure("md_kw", foreground=theme["accent_dim"], background=theme["bg"])
+            self.log.tag_configure("md_str", foreground=theme["green"], background=theme["bg"])
+            self.log.tag_configure("md_num", foreground=theme["gold"], background=theme["bg"])
+            self.log.tag_configure("md_cmt", foreground=theme["muted"], background=theme["bg"])
+            self.log.tag_configure("md_h1", foreground=theme["text_bright"])
+            self.log.tag_configure("md_h2", foreground=theme["text_bright"])
+            self.log.tag_configure("md_bold", foreground=theme["text_bright"])
+        except Exception:
+            pass
         try:
             self.send_btn.config(
                 bg=theme["accent"],
@@ -8198,6 +8300,286 @@ class JarvisApp:
         if who == "jarvis" and getattr(self, "gaming_active", False) and self.busy.is_set():
             self._game_hint(text)
 
+    def _is_log_near_bottom(self) -> bool:
+        try:
+            _first, last = self.log.yview()
+            return float(last) >= 0.96
+        except Exception:
+            return True
+
+    def _update_scroll_bottom_btn(self, last: float | None = None) -> None:
+        btn = getattr(self, "_scroll_bottom_btn", None)
+        if btn is None:
+            return
+        try:
+            if last is None:
+                _first, last = self.log.yview()
+            near = float(last) >= 0.96
+            if near:
+                btn.place_forget()
+            else:
+                btn.place(relx=0.5, rely=1.0, anchor="s", y=-10)
+                btn.lift()
+        except tk.TclError:
+            pass
+
+    def _scroll_log_to_bottom(self) -> None:
+        try:
+            self.log.see("end")
+        except tk.TclError:
+            pass
+        self._update_scroll_bottom_btn(1.0)
+
+    def _set_generating(self, active: bool) -> None:
+        bar = getattr(self, "_generating_bar", None)
+        if bar is None:
+            return
+        try:
+            if active:
+                lbl = getattr(self, "_generating_label", None)
+                if lbl is not None:
+                    lbl.config(text=f"●  {self.tr('chat.generating')}")
+                bar.pack(fill="x", padx=12, pady=(0, 6))
+            else:
+                bar.pack_forget()
+        except tk.TclError:
+            pass
+
+    def _show_error_bar(
+        self,
+        message: str,
+        retry_payload: tuple[str, bool, list[dict]] | None = None,
+    ) -> None:
+        bar = getattr(self, "_error_bar", None)
+        if bar is None:
+            return
+        self._last_error_prompt = retry_payload
+        try:
+            lbl = getattr(self, "_error_label", None)
+            if lbl is not None:
+                lbl.config(text=str(message or "")[:240])
+            btn = getattr(self, "_retry_btn", None)
+            if btn is not None:
+                btn.config(text=self.tr("chat.retry"))
+                if retry_payload is not None:
+                    btn.pack(side="right", padx=8, pady=4)
+                else:
+                    btn.pack_forget()
+            bar.pack(fill="x", padx=12, pady=(0, 6))
+        except tk.TclError:
+            pass
+
+    def _hide_error_bar(self) -> None:
+        bar = getattr(self, "_error_bar", None)
+        if bar is not None:
+            try:
+                bar.pack_forget()
+            except tk.TclError:
+                pass
+        self._last_error_prompt = None
+
+    def _copy_text_with_feedback(self, text: str, btn: tk.Button, label_key: str) -> None:
+        try:
+            self.root.clipboard_clear()
+            self.root.clipboard_append(str(text))
+            self.root.update_idletasks()
+            btn.config(text=f"✓ {self.tr('chat.copied')}", fg=GREEN)
+            self.root.after(
+                1400,
+                lambda b=btn, k=label_key: (
+                    b.winfo_exists() and b.config(text=self.tr(k), fg=MUTED)
+                ),
+            )
+        except tk.TclError:
+            pass
+
+    def _insert_code_block(self, code: str, lang: str = "") -> None:
+        header = tk.Frame(
+            self.log, bg=PANEL_ALT, highlightthickness=1, highlightbackground=LINE,
+        )
+        tk.Label(
+            header, text=(lang.strip() or "code").upper(),
+            bg=PANEL_ALT, fg=MUTED, font=(MONO_FONT, 7, "bold"),
+            padx=8, pady=2,
+        ).pack(side="left")
+        copy_btn = tk.Button(
+            header, text=self.tr("chat.copy_code"),
+            bg=PANEL_ALT, fg=MUTED, activebackground=LINE, activeforeground=TEXT,
+            relief="flat", bd=0, font=(UI_FONT, 7), padx=8, pady=2,
+            cursor="hand2", highlightthickness=0,
+        )
+        copy_btn.config(
+            command=lambda c=code, b=copy_btn: self._copy_text_with_feedback(
+                c, b, "chat.copy_code"
+            )
+        )
+        copy_btn.pack(side="right")
+        self._log_action_widgets.append(header)
+        self.log.window_create("end", window=header, padx=10, pady=2)
+        self.log.insert("end", "\n", ("md_code_block",))
+
+        kw_re = re.compile(
+            r"\b(?:def|class|return|import|from|if|elif|else|for|while|try|except|"
+            r"finally|with|as|pass|break|continue|lambda|async|await|yield|"
+            r"function|const|let|var|true|false|null|None|True|False|local|end|then)\b"
+        )
+        str_re = re.compile(r'("[^"\\]*(?:\\.[^"\\]*)*"|\'[^\'\\]*(?:\\.[^\'\\]*)*\')')
+        num_re = re.compile(r"\b\d+(?:\.\d+)?\b")
+
+        for raw_line in code.splitlines():
+            stripped = raw_line.lstrip()
+            if stripped.startswith(("#", "//", "--")):
+                self.log.insert("end", raw_line + "\n", ("md_code_block", "md_cmt"))
+                continue
+            pos = 0
+            tokens: list[tuple[int, int, str]] = []
+            for m in str_re.finditer(raw_line):
+                tokens.append((m.start(), m.end(), "md_str"))
+            for m in kw_re.finditer(raw_line):
+                if not any(s <= m.start() < e for s, e, _ in tokens):
+                    tokens.append((m.start(), m.end(), "md_kw"))
+            for m in num_re.finditer(raw_line):
+                if not any(s <= m.start() < e for s, e, _ in tokens):
+                    tokens.append((m.start(), m.end(), "md_num"))
+            tokens.sort(key=lambda item: item[0])
+            for start, end, tok_tag in tokens:
+                if start > pos:
+                    self.log.insert("end", raw_line[pos:start], ("md_code_block",))
+                self.log.insert("end", raw_line[start:end], ("md_code_block", tok_tag))
+                pos = end
+            if pos < len(raw_line):
+                self.log.insert("end", raw_line[pos:], ("md_code_block",))
+            self.log.insert("end", "\n", ("md_code_block",))
+
+    def _insert_inline_markdown(self, line: str, base_tags: tuple[str, ...]) -> None:
+        pattern = re.compile(r"(`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^*\n]+\*)")
+        pos = 0
+        for match in pattern.finditer(line):
+            if match.start() > pos:
+                self.log.insert("end", line[pos:match.start()], base_tags)
+            token = match.group(0)
+            if token.startswith("`") and token.endswith("`"):
+                self.log.insert("end", token[1:-1], (*base_tags, "md_code_inline"))
+            elif token.startswith("**") and token.endswith("**"):
+                self.log.insert("end", token[2:-2], (*base_tags, "md_bold"))
+            elif token.startswith("*") and token.endswith("*"):
+                self.log.insert("end", token[1:-1], (*base_tags, "md_italic"))
+            pos = match.end()
+        if pos < len(line):
+            self.log.insert("end", line[pos:], base_tags)
+
+    def _insert_markdown_text(self, text: str, base_tags: tuple[str, ...]) -> None:
+        fence_re = re.compile(r"```([A-Za-z0-9_+-]*)\n?(.*?)```", re.S)
+        pos = 0
+        for match in fence_re.finditer(text):
+            before = text[pos:match.start()]
+            if before:
+                self._insert_markdown_lines(before, base_tags)
+            lang = match.group(1) or ""
+            code = match.group(2).rstrip("\n")
+            self._insert_code_block(code, lang)
+            pos = match.end()
+        tail = text[pos:]
+        if tail:
+            self._insert_markdown_lines(tail, base_tags)
+
+    def _insert_markdown_lines(self, chunk: str, base_tags: tuple[str, ...]) -> None:
+        lines = chunk.split("\n")
+        for idx, line in enumerate(lines):
+            stripped = line.lstrip()
+            if stripped.startswith("### "):
+                self._insert_inline_markdown(stripped[4:], (*base_tags, "md_h2"))
+            elif stripped.startswith("## "):
+                self._insert_inline_markdown(stripped[3:], (*base_tags, "md_h2"))
+            elif stripped.startswith("# "):
+                self._insert_inline_markdown(stripped[2:], (*base_tags, "md_h1"))
+            elif re.match(r"^[-*]\s+", stripped):
+                self.log.insert("end", "• ", (*base_tags, "md_list"))
+                self._insert_inline_markdown(stripped[2:], (*base_tags, "md_list"))
+            else:
+                self._insert_inline_markdown(line, base_tags)
+            if idx < len(lines) - 1:
+                self.log.insert("end", "\n", base_tags)
+
+    def _insert_message_actions(self, text: str) -> None:
+        # Remove regenerate button from previous assistant message.
+        prev = getattr(self, "_last_regen_btn", None)
+        if prev is not None:
+            try:
+                if prev.winfo_exists():
+                    prev.pack_forget()
+            except tk.TclError:
+                pass
+        bar = tk.Frame(self.log, bg=PANEL)
+        copy_btn = tk.Button(
+            bar, text=self.tr("chat.copy"),
+            bg=PANEL, fg=MUTED, activebackground=PANEL_ALT, activeforeground=TEXT,
+            relief="flat", bd=0, font=(UI_FONT, 7), padx=6, pady=1,
+            cursor="hand2", highlightthickness=0,
+        )
+        copy_btn.config(
+            command=lambda t=text, b=copy_btn: self._copy_text_with_feedback(
+                t, b, "chat.copy"
+            )
+        )
+        copy_btn.pack(side="left", padx=(0, 4))
+        regen_btn = tk.Button(
+            bar, text=f"⟳ {self.tr('chat.regenerate')}",
+            command=self._regenerate_last,
+            bg=PANEL, fg=MUTED, activebackground=PANEL_ALT, activeforeground=TEXT,
+            relief="flat", bd=0, font=(UI_FONT, 7), padx=6, pady=1,
+            cursor="hand2", highlightthickness=0,
+        )
+        if self._last_user_prompt:
+            regen_btn.pack(side="left")
+        self._last_regen_btn = regen_btn
+        self._log_action_widgets.append(bar)
+        self.log.insert("end", "\n", ("jarvis",))
+        self.log.window_create("end", window=bar, padx=2, pady=1)
+
+    def _regenerate_last(self) -> None:
+        if self.busy.is_set() or not self._last_user_prompt:
+            return
+        self._hide_error_bar()
+        prompt = self._last_user_prompt
+        speak = self._last_user_speak
+        attachments = list(self._last_user_attachments)
+        threading.Thread(
+            target=self._regenerate_cycle,
+            args=(prompt, speak, attachments),
+            daemon=True,
+        ).start()
+
+    def _regenerate_cycle(
+        self, text: str, speak: bool, attachments: list[dict]
+    ) -> None:
+        self.busy.set()
+        self.cancel.clear()
+        self.ui(self._mic_busy, True)
+        try:
+            self._answer(text, speak=speak, attachments=attachments)
+        except Exception:
+            logging.exception("Regenerate failed")
+            self.ui(self._log, "sys", "Сер, щось пішло не так. Деталі — у журналі.")
+        finally:
+            self.busy.clear()
+            self.cancel.clear()
+            self.ui(self._mic_busy, False)
+            self.ui(self._ready_later)
+            self.ui(self._process_next_queued)
+
+    def _retry_last_error(self) -> None:
+        payload = self._last_error_prompt
+        if not payload or self.busy.is_set():
+            return
+        text, speak, attachments = payload
+        self._hide_error_bar()
+        threading.Thread(
+            target=self._regenerate_cycle,
+            args=(text, speak, list(attachments)),
+            daemon=True,
+        ).start()
+
     def _append_log_widget(
         self,
         who: str,
@@ -8206,6 +8588,7 @@ class JarvisApp:
         attachments: list[str] | None = None,
         animate: bool = True,
     ) -> None:
+        near_bottom = self._is_log_near_bottom()
         prefix = {"you": "ВИ", "jarvis": "J.A.R.V.I.S.", "sys": "·"}.get(who, "·")
         label_tag = {"you": "you_label", "jarvis": "jarvis_label"}.get(who, "sys")
         tag = who if who in ("you", "jarvis", "sys") else "sys"
@@ -8230,7 +8613,11 @@ class JarvisApp:
         self.log.insert("end", "   ", (label_tag,))
         if image and self._insert_log_image(str(image)):
             self.log.insert("end", "\n", tags)
-        self.log.insert("end", str(text), tags)
+        if who == "jarvis":
+            self._insert_markdown_text(str(text), tags)
+            self._insert_message_actions(str(text))
+        else:
+            self.log.insert("end", str(text), tags)
         if attachments:
             names = ", ".join(str(name) for name in attachments[:6])
             if len(attachments) > 6:
@@ -8238,7 +8625,11 @@ class JarvisApp:
             self.log.insert("end", f"\n▤ {names}", "sys")
         self.log.insert("end", "\n\n", tags)
         self.log.tag_remove("sel", "1.0", "end")
-        self.log.see("end")
+        if near_bottom:
+            self.log.see("end")
+            self._update_scroll_bottom_btn(1.0)
+        else:
+            self._update_scroll_bottom_btn()
         self.log.config(state="disabled")
         if fade_tag:
             self._animate_log_tag(fade_tag, TEXT)
@@ -8441,13 +8832,18 @@ class JarvisApp:
 
     def _render_chat_log(self, chat: dict) -> None:
         self._log_images = []
+        self._log_action_widgets = []
+        self._last_regen_btn = None
         self.log.config(state="normal")
         self.log.delete("1.0", "end")
         self.log.config(state="disabled")
+        self._last_user_prompt = ""
         for item in (chat.get("messages") or []):
             if not isinstance(item, dict):
                 continue
             who = str(item.get("who") or "sys")
+            if who == "you":
+                self._last_user_prompt = str(item.get("text") or "")
             attachments = item.get("attachments")
             self._append_log_widget(
                 who,
@@ -10262,19 +10658,34 @@ class JarvisApp:
                     self.voice.speak(quick)
                 return
 
+        self._last_user_prompt = text
+        self._last_user_attachments = [dict(item) for item in attachments]
+        self._last_user_speak = speak
+        self._hide_error_bar()
+        self.ui(self._set_generating, True)
         self.ui(self.set_status, "Думаю…", GOLD)
         runner = self.tools.run
+        failed_msg = ""
         try:
             reply = self.brain.ask(
                 text, tool_runner=runner, attachments=attachments
             )
         except BrainError as exc:
             reply = str(exc)
+            failed_msg = reply
+        finally:
+            self.ui(self._set_generating, False)
 
         images = self.tools.take_generated_images()
         self.ui(self._log, "jarvis", reply, images[0] if images else None)
         for path in images[1:]:
             self.ui(self._log, "jarvis", "Ще одне зображення:", path)
+        if failed_msg:
+            self.ui(
+                self._show_error_bar,
+                failed_msg,
+                (text, speak, [dict(item) for item in attachments]),
+            )
 
         if speak and not self.cfg.get("mute"):
             self.ui(self.set_status, "Говорю…", CYAN)
@@ -10891,6 +11302,13 @@ class JarvisApp:
         self._watch_thread = None
         self._watch_stop = None
         self._downloads_snapshot = {}
+        self._last_user_prompt: str = ""
+        self._last_user_attachments: list[dict] = []
+        self._last_user_speak: bool = False
+        self._last_error_prompt: tuple[str, bool, list[dict]] | None = None
+        self._auto_scroll_enabled: bool = True
+        self._log_action_widgets: list[tk.Widget] = []
+        self._last_regen_btn: tk.Button | None = None
 
     def _downloads_watch_loop(self, stop: threading.Event) -> None:
         folder = Path.home() / "Downloads"
