@@ -6482,13 +6482,16 @@ class JarvisApp:
             self.entry_row, bg=PANEL, fg=MUTED, insertbackground=CYAN,
             relief="flat", bd=0, font=(UI_FONT, 11), height=2,
             wrap="word", padx=4, pady=4, undo=True,
+            highlightthickness=1, highlightbackground=PANEL, highlightcolor=CYAN,
         )
         self.entry.pack(fill="x", expand=True)
         self._bind_clipboard_shortcuts(self.entry)
-        self.entry.bind("<Return>", self._on_send)
+        self.entry.bind("<Return>", self._on_entry_return)
         self.entry.bind("<Shift-Return>", self._on_entry_newline)
         self.entry.bind("<Control-Return>", self._on_enqueue_shortcut)
         self.entry.bind("<Control-KP_Enter>", self._on_enqueue_shortcut)
+        self.entry.bind("<KeyRelease>", lambda _e: self._resize_composer_entry())
+        self.entry.bind("<<Paste>>", lambda _e: self.root.after(10, self._resize_composer_entry))
         self.entry.bind("<FocusIn>", self._on_entry_focus_in)
         self.entry.bind("<FocusOut>", self._on_entry_focus_out)
         self._show_entry_placeholder()
@@ -6541,11 +6544,12 @@ class JarvisApp:
         self.economy_btn.pack(side="left", padx=(6, 0))
 
         self.send_btn = tk.Button(
-            self._actions_tools, text="↑", command=self._on_send,
+            self._actions_tools, text="↑", command=self._on_send_btn_click,
             bg=CYAN, fg=ACCENT_FG, activebackground=ACCENT_HOVER,
             activeforeground=ACCENT_FG, relief="flat", bd=0,
             font=(UI_FONT, 13, "bold"), padx=10, pady=2,
-            cursor="hand2", highlightthickness=0, width=2,
+            cursor="hand2", highlightthickness=1, highlightbackground=CYAN,
+            highlightcolor=TEXT_BRIGHT, width=2,
         )
         self.send_btn.pack(side="right", padx=(6, 0))
         self.queue_btn = tk.Button(
@@ -7457,6 +7461,12 @@ class JarvisApp:
         self._model_menu = menu
         current = self.cfg.get("model") or DEFAULT_CONFIG["model"]
         all_ids = list(dict.fromkeys([*MODELS, current]))
+        auto_model = FREE_FALLBACK_MODELS[0] if FREE_FALLBACK_MODELS else DEFAULT_CONFIG["model"]
+        menu.add_command(
+            label=f"✦  {self.tr('composer.auto_model')}",
+            command=lambda value=auto_model: self._select_model(value),
+        )
+        menu.add_separator()
 
         def make_menu(parent) -> tk.Menu:
             return tk.Menu(
@@ -7611,10 +7621,57 @@ class JarvisApp:
             self.entry.config(fg=TEXT)
         else:
             self._show_entry_placeholder()
+        self._resize_composer_entry()
+
+    def _resize_composer_entry(self) -> None:
+        entry = getattr(self, "entry", None)
+        if entry is None:
+            return
+        try:
+            text = "" if self._entry_placeholder else entry.get("1.0", "end-1c")
+            if not text:
+                lines = 2
+            else:
+                lines = max(2, text.count("\n") + 1)
+                try:
+                    width_chars = max(24, int(entry.winfo_width() / 8))
+                    wrapped = sum(
+                        max(1, (len(line) + width_chars - 1) // width_chars)
+                        for line in text.split("\n")
+                    )
+                    lines = max(lines, wrapped)
+                except Exception:
+                    pass
+            target = max(2, min(6, lines))
+            if int(entry.cget("height")) != target:
+                entry.config(height=target)
+        except tk.TclError:
+            pass
+
+    def _is_ime_event(self, event) -> bool:
+        if event is None:
+            return False
+        keysym = str(getattr(event, "keysym", "") or "")
+        keycode = getattr(event, "keycode", None)
+        return keysym == "Process" or keycode == 229
+
+    def _on_entry_return(self, event=None):
+        if self._is_ime_event(event):
+            return None
+        return self._on_send(event)
+
+    def _on_send_btn_click(self) -> None:
+        if self.busy.is_set():
+            self.cancel.set()
+            self.voice.stop()
+            self.set_status("Скасовано, сер.", MUTED)
+            return
+        self._on_send()
 
     def _on_entry_newline(self, _event=None):
         self._on_entry_focus_in()
         self.entry.insert("insert", "\n")
+        self._resize_composer_entry()
         return "break"
 
     def _on_enqueue_shortcut(self, _event=None):
@@ -9789,9 +9846,21 @@ class JarvisApp:
 
     def _mic_busy(self, busy: bool) -> None:
         if busy:
-            self.mic_btn.config(text="■  Стоп", fg=GOLD)
+            self.mic_btn.config(text=f"■  {self.tr('composer.stop')}", fg=GOLD)
+            send_btn = getattr(self, "send_btn", None)
+            if send_btn is not None:
+                send_btn.config(
+                    text="■", bg=DANGER_SOFT, fg=RED,
+                    activebackground=DANGER_HOVER, activeforeground=RED,
+                )
         else:
-            self.mic_btn.config(text="◉  Голос", fg=CYAN)
+            self.mic_btn.config(text=f"◉  {self.tr('composer.voice')}", fg=CYAN)
+            send_btn = getattr(self, "send_btn", None)
+            if send_btn is not None:
+                send_btn.config(
+                    text="↑", bg=CYAN, fg=ACCENT_FG,
+                    activebackground=ACCENT_HOVER, activeforeground=ACCENT_FG,
+                )
 
     OPEN_RE = re.compile(
         r"(?i)^\s*(?:будь\s+ласка[,]?\s*|please[,]?\s*)?"
