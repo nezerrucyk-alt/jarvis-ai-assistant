@@ -35,7 +35,8 @@ window.SITE_I18N = {
     supportPro: "Wsparcie / Pro", ttTiktok: "TikTok", ttTitle: "Zobacz w akcji.",
     ttMp4: "Pobierz MP4", ttWatch: "Obejrzyj na TikToku →", fProduct: "Produkt",
     fResources: "Zasoby", fStatus: "Status", fLatest: "Najnowsze wydanie",
-    fCreator: "Media twórcy", fAuthor: "Autor"
+    fCreator: "Media twórcy", fAuthor: "Autor",
+    mobTitle: "Jarvis w twoim telefonie", mobLead: "Android i iPhone: instaluje się jako aplikacja prosto z przeglądarki. Bez sklepu z aplikacjami.", mobOpen: "Otwórz mobilny Jarvis →"
   },
   de: {
     dlLead: "Wähle dein System. Kein Konto, kein Abo: ein Windows-Installer, Archive für macOS und Linux. Schlüssel und Chats bleiben auf deinem PC.",
@@ -48,7 +49,8 @@ window.SITE_I18N = {
     supportPro: "Support / Pro", ttTiktok: "TikTok", ttTitle: "Sieh es in Aktion.",
     ttMp4: "MP4 herunterladen", ttWatch: "Auf TikTok ansehen →", fProduct: "Produkt",
     fResources: "Ressourcen", fStatus: "Status", fLatest: "Neueste Version",
-    fCreator: "Creator-Socials", fAuthor: "Autor"
+    fCreator: "Creator-Socials", fAuthor: "Autor",
+    mobTitle: "Jarvis auf deinem Handy", mobLead: "Android und iPhone: wird direkt aus dem Browser als App installiert. Ohne App-Store.", mobOpen: "Mobiles Jarvis öffnen →"
   },
   fr: {
     dlLead: "Choisissez votre système. Sans compte ni abonnement : un installateur Windows, des archives pour macOS et Linux. Les clés et les chats restent sur votre machine.",
@@ -61,7 +63,8 @@ window.SITE_I18N = {
     dlTar: "Télécharger .tar.gz", srcGithub: "Code sur GitHub", supportPro: "Support / Pro",
     ttTiktok: "TikTok", ttTitle: "Voyez-le en action.", ttMp4: "Télécharger le MP4",
     ttWatch: "Voir sur TikTok →", fProduct: "Produit", fResources: "Ressources",
-    fStatus: "Statut", fLatest: "Dernière version", fCreator: "Réseaux du créateur", fAuthor: "Auteur"
+    fStatus: "Statut", fLatest: "Dernière version", fCreator: "Réseaux du créateur", fAuthor: "Auteur",
+    mobTitle: "Jarvis sur votre téléphone", mobLead: "Android et iPhone : s'installe comme une application directement depuis le navigateur. Sans boutique d'applications.", mobOpen: "Ouvrir Jarvis mobile →"
   },
   es: {
     dlLead: "Elige tu sistema. Sin cuenta ni suscripción: instalador para Windows, archivos para macOS y Linux. Las claves y los chats se quedan en tu equipo.",
@@ -74,7 +77,8 @@ window.SITE_I18N = {
     srcGithub: "Código en GitHub", supportPro: "Soporte / Pro", ttTiktok: "TikTok",
     ttTitle: "Míralo en acción.", ttMp4: "Descargar MP4", ttWatch: "Ver en TikTok →",
     fProduct: "Producto", fResources: "Recursos", fStatus: "Estado",
-    fLatest: "Última versión", fCreator: "Redes del creador", fAuthor: "Autor"
+    fLatest: "Última versión", fCreator: "Redes del creador", fAuthor: "Autor",
+    mobTitle: "Jarvis en tu teléfono", mobLead: "Android e iPhone: se instala como aplicación directamente desde el navegador. Sin tienda de apps.", mobOpen: "Abrir Jarvis móvil →"
   },
   it: {
     dlLead: "Scegli il tuo sistema. Nessun account, nessun abbonamento: un installer per Windows, archivi per macOS e Linux. Chiavi e chat restano sul tuo PC.",
@@ -87,7 +91,8 @@ window.SITE_I18N = {
     srcGithub: "Codice su GitHub", supportPro: "Supporto / Pro", ttTiktok: "TikTok",
     ttTitle: "Guardalo in azione.", ttMp4: "Scarica MP4", ttWatch: "Guarda su TikTok →",
     fProduct: "Prodotto", fResources: "Risorse", fStatus: "Stato",
-    fLatest: "Ultima versione", fCreator: "Social del creatore", fAuthor: "Autore"
+    fLatest: "Ultima versione", fCreator: "Social del creatore", fAuthor: "Autore",
+    mobTitle: "Jarvis sul tuo telefono", mobLead: "Android e iPhone: si installa come app direttamente dal browser. Senza store.", mobOpen: "Apri Jarvis mobile →"
   },
   pt: {
     dlLead: "Escolhe o teu sistema. Sem conta nem subscrição: instalador para Windows, arquivos para macOS e Linux. As chaves e os chats ficam no teu PC.",
@@ -101,7 +106,8 @@ window.SITE_I18N = {
     supportPro: "Suporte / Pro", ttTiktok: "TikTok", ttTitle: "Vê em ação.",
     ttMp4: "Transferir MP4", ttWatch: "Ver no TikTok →", fProduct: "Produto",
     fResources: "Recursos", fStatus: "Estado", fLatest: "Última versão",
-    fCreator: "Redes do criador", fAuthor: "Autor"
+    fCreator: "Redes do criador", fAuthor: "Autor",
+    mobTitle: "Jarvis no teu telemóvel", mobLead: "Android e iPhone: instala-se como app diretamente do navegador. Sem loja de aplicações.", mobOpen: "Abrir Jarvis móvel →"
   },
   nl: {
     dlLead: "Kies je systeem. Geen account, geen abonnement: een Windows-installer, archieven voor macOS en Linux. Sleutels en chats blijven op je pc.",
@@ -114,7 +120,8 @@ window.SITE_I18N = {
     srcGithub: "Bron op GitHub", supportPro: "Support / Pro", ttTiktok: "TikTok",
     ttTitle: "Bekijk het in actie.", ttMp4: "MP4 downloaden", ttWatch: "Bekijk op TikTok →",
     fProduct: "Product", fResources: "Bronnen", fStatus: "Status",
-    fLatest: "Nieuwste release", fCreator: "Socials van de maker", fAuthor: "Auteur"
+    fLatest: "Nieuwste release", fCreator: "Socials van de maker", fAuthor: "Auteur",
+    mobTitle: "Jarvis op je telefoon", mobLead: "Android en iPhone: installeert als app rechtstreeks vanuit de browser. Geen appstore nodig.", mobOpen: "Mobiele Jarvis openen →"
   },
   cs: {
     dlLead: "Vyber si systém. Bez účtu a předplatného: instalátor pro Windows, archivy pro macOS a Linux. Klíče a chaty zůstávají na tvém PC.",
@@ -127,7 +134,8 @@ window.SITE_I18N = {
     supportPro: "Podpora / Pro", ttTiktok: "TikTok", ttTitle: "Podívej se v akci.",
     ttMp4: "Stáhnout MP4", ttWatch: "Sledovat na TikToku →", fProduct: "Produkt",
     fResources: "Zdroje", fStatus: "Stav", fLatest: "Nejnovější vydání",
-    fCreator: "Sociální sítě tvůrce", fAuthor: "Autor"
+    fCreator: "Sociální sítě tvůrce", fAuthor: "Autor",
+    mobTitle: "Jarvis v tvém telefonu", mobLead: "Android a iPhone: nainstaluje se jako aplikace přímo z prohlížeče. Bez obchodu s aplikacemi.", mobOpen: "Otevřít mobilní Jarvis →"
   },
   sk: {
     dlLead: "Vyber si systém. Bez účtu a predplatného: inštalátor pre Windows, archívy pre macOS a Linux. Kľúče a chaty zostávajú na tvojom PC.",
@@ -140,7 +148,8 @@ window.SITE_I18N = {
     supportPro: "Podpora / Pro", ttTiktok: "TikTok", ttTitle: "Pozri si ho v akcii.",
     ttMp4: "Stiahnuť MP4", ttWatch: "Sledovať na TikToku →", fProduct: "Produkt",
     fResources: "Zdroje", fStatus: "Stav", fLatest: "Najnovšie vydanie",
-    fCreator: "Sociálne siete tvorcu", fAuthor: "Autor"
+    fCreator: "Sociálne siete tvorcu", fAuthor: "Autor",
+    mobTitle: "Jarvis v tvojom telefóne", mobLead: "Android a iPhone: nainštaluje sa ako aplikácia priamo z prehliadača. Bez obchodu s aplikáciami.", mobOpen: "Otvoriť mobilný Jarvis →"
   },
   hu: {
     dlLead: "Válaszd ki a rendszered. Fiók és előfizetés nélkül: Windows-telepítő, archívumok macOS-hez és Linuxhoz. A kulcsok és chatek a gépeden maradnak.",
@@ -154,7 +163,8 @@ window.SITE_I18N = {
     ttTitle: "Nézd meg működés közben.", ttMp4: "MP4 letöltése",
     ttWatch: "Megnézem a TikTokon →", fProduct: "Termék", fResources: "Források",
     fStatus: "Állapot", fLatest: "Legújabb kiadás", fCreator: "Az alkotó közösségi oldalai",
-    fAuthor: "Szerző"
+    fAuthor: "Szerző",
+    mobTitle: "Jarvis a telefonodon", mobLead: "Android és iPhone: közvetlenül a böngészőből települ alkalmazásként. App áruház nélkül.", mobOpen: "Mobil Jarvis megnyitása →"
   },
   ro: {
     dlLead: "Alege-ți sistemul. Fără cont și abonament: instalator pentru Windows, arhive pentru macOS și Linux. Cheile și conversațiile rămân pe PC-ul tău.",
@@ -167,7 +177,8 @@ window.SITE_I18N = {
     srcGithub: "Cod pe GitHub", supportPro: "Suport / Pro", ttTiktok: "TikTok",
     ttTitle: "Vezi-l în acțiune.", ttMp4: "Descarcă MP4", ttWatch: "Vezi pe TikTok →",
     fProduct: "Produs", fResources: "Resurse", fStatus: "Stare", fLatest: "Ultima versiune",
-    fCreator: "Rețelele creatorului", fAuthor: "Autor"
+    fCreator: "Rețelele creatorului", fAuthor: "Autor",
+    mobTitle: "Jarvis pe telefonul tău", mobLead: "Android și iPhone: se instalează ca aplicație direct din browser. Fără magazin de aplicații.", mobOpen: "Deschide Jarvis mobil →"
   },
   bg: {
     dlLead: "Избери своята система. Без акаунт и абонамент: инсталатор за Windows, архиви за macOS и Linux. Ключовете и чатовете остават на твоя компютър.",
@@ -180,7 +191,8 @@ window.SITE_I18N = {
     srcGithub: "Код в GitHub", supportPro: "Поддръжка / Pro", ttTiktok: "TikTok",
     ttTitle: "Виж го в действие.", ttMp4: "Изтегли MP4", ttWatch: "Гледай в TikTok →",
     fProduct: "Продукт", fResources: "Ресурси", fStatus: "Статус", fLatest: "Последно издание",
-    fCreator: "Социални мрежи на създателя", fAuthor: "Автор"
+    fCreator: "Социални мрежи на създателя", fAuthor: "Автор",
+    mobTitle: "Jarvis на твоя телефон", mobLead: "Android и iPhone: инсталира се като приложение направо от браузъра. Без магазин за приложения.", mobOpen: "Отвори мобилния Jarvis →"
   },
   el: {
     dlLead: "Διάλεξε το σύστημά σου. Χωρίς λογαριασμό και συνδρομή: εγκαταστάτης για Windows, αρχεία για macOS και Linux. Τα κλειδιά και οι συνομιλίες μένουν στον υπολογιστή σου.",
@@ -193,7 +205,8 @@ window.SITE_I18N = {
     srcGithub: "Κώδικας στο GitHub", supportPro: "Υποστήριξη / Pro", ttTiktok: "TikTok",
     ttTitle: "Δες το σε δράση.", ttMp4: "Λήψη MP4", ttWatch: "Δες στο TikTok →",
     fProduct: "Προϊόν", fResources: "Πόροι", fStatus: "Κατάσταση", fLatest: "Τελευταία έκδοση",
-    fCreator: "Κοινωνικά του δημιουργού", fAuthor: "Συγγραφέας"
+    fCreator: "Κοινωνικά του δημιουργού", fAuthor: "Συγγραφέας",
+    mobTitle: "Το Jarvis στο τηλέφωνό σου", mobLead: "Android και iPhone: εγκαθίσταται ως εφαρμογή απευθείας από το πρόγραμμα περιήγησης. Χωρίς κατάστημα εφαρμογών.", mobOpen: "Άνοιγμα Jarvis για κινητά →"
   },
   sv: {
     dlLead: "Välj ditt system. Inget konto, ingen prenumeration: ett Windows-installationsprogram, arkiv för macOS och Linux. Nycklar och chattar stannar på din dator.",
@@ -206,7 +219,8 @@ window.SITE_I18N = {
     dlTar: "Ladda ner .tar.gz", srcGithub: "Källkod på GitHub", supportPro: "Support / Pro",
     ttTiktok: "TikTok", ttTitle: "Se det i aktion.", ttMp4: "Ladda ner MP4",
     ttWatch: "Se på TikTok →", fProduct: "Produkt", fResources: "Resurser", fStatus: "Status",
-    fLatest: "Senaste versionen", fCreator: "Skaparens sociala medier", fAuthor: "Skapare"
+    fLatest: "Senaste versionen", fCreator: "Skaparens sociala medier", fAuthor: "Skapare",
+    mobTitle: "Jarvis i din telefon", mobLead: "Android och iPhone: installeras som en app direkt från webbläsaren. Ingen appbutik krävs.", mobOpen: "Öppna mobila Jarvis →"
   },
   da: {
     dlLead: "Vælg dit system. Ingen konto, intet abonnement: en Windows-installer, arkiver til macOS og Linux. Nøgler og chats bliver på din pc.",
@@ -219,7 +233,8 @@ window.SITE_I18N = {
     srcGithub: "Kildekode på GitHub", supportPro: "Support / Pro", ttTiktok: "TikTok",
     ttTitle: "Se det i aktion.", ttMp4: "Download MP4", ttWatch: "Se på TikTok →",
     fProduct: "Produkt", fResources: "Ressourcer", fStatus: "Status",
-    fLatest: "Nyeste udgivelse", fCreator: "Skaberens sociale medier", fAuthor: "Skaber"
+    fLatest: "Nyeste udgivelse", fCreator: "Skaberens sociale medier", fAuthor: "Skaber",
+    mobTitle: "Jarvis på din telefon", mobLead: "Android og iPhone: installeres som en app direkte fra browseren. Uden app-butik.", mobOpen: "Åbn mobil Jarvis →"
   },
   fi: {
     dlLead: "Valitse järjestelmäsi. Ei tiliä, ei tilausta: Windows-asennusohjelma, arkistot macOS:lle ja Linuxille. Avaimet ja chatit pysyvät koneellasi.",
@@ -233,7 +248,8 @@ window.SITE_I18N = {
     supportPro: "Tuki / Pro", ttTiktok: "TikTok", ttTitle: "Katso toiminnassa.",
     ttMp4: "Lataa MP4", ttWatch: "Katso TikTokissa →", fProduct: "Tuote",
     fResources: "Resurssit", fStatus: "Tila", fLatest: "Uusin julkaisu",
-    fCreator: "Tekijän some", fAuthor: "Tekijä"
+    fCreator: "Tekijän some", fAuthor: "Tekijä",
+    mobTitle: "Jarvis puhelimessasi", mobLead: "Android ja iPhone: asentuu sovelluksena suoraan selaimesta. Ilman sovelluskauppaa.", mobOpen: "Avaa mobiili Jarvis →"
   },
   no: {
     dlLead: "Velg systemet ditt. Ingen konto, ingen abonnement: en Windows-installasjon, arkiver for macOS og Linux. Nøkler og chatter blir på PC-en din.",
@@ -247,7 +263,8 @@ window.SITE_I18N = {
     supportPro: "Støtte / Pro", ttTiktok: "TikTok", ttTitle: "Se det i aksjon.",
     ttMp4: "Last ned MP4", ttWatch: "Se på TikTok →", fProduct: "Produkt",
     fResources: "Ressurser", fStatus: "Status", fLatest: "Nyeste utgivelse",
-    fCreator: "Skaperens sosiale medier", fAuthor: "Skaper"
+    fCreator: "Skaperens sosiale medier", fAuthor: "Skaper",
+    mobTitle: "Jarvis på telefonen din", mobLead: "Android og iPhone: installeres som en app rett fra nettleseren. Uten appbutikk.", mobOpen: "Åpne mobil Jarvis →"
   },
   hr: {
     dlLead: "Odaberi svoj sustav. Bez računa i pretplate: instalacijski program za Windows, arhive za macOS i Linux. Ključevi i razgovori ostaju na tvom PC-u.",
@@ -261,6 +278,7 @@ window.SITE_I18N = {
     ttTiktok: "TikTok", ttTitle: "Pogledaj u akciji.", ttMp4: "Preuzmi MP4",
     ttWatch: "Pogledaj na TikToku →", fProduct: "Proizvod", fResources: "Resursi",
     fStatus: "Status", fLatest: "Najnovije izdanje", fCreator: "Društvene mreže autora",
-    fAuthor: "Autor"
+    fAuthor: "Autor",
+    mobTitle: "Jarvis na tvom telefonu", mobLead: "Android i iPhone: instalira se kao aplikacija izravno iz preglednika. Bez trgovine aplikacijama.", mobOpen: "Otvori mobilni Jarvis →"
   }
 };

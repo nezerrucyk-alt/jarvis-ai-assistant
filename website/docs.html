@@ -99,6 +99,7 @@
         <a href="#roblox" data-en="Roblox MCP">Roblox MCP</a>
         <a href="#customize" data-en="Customize">Кастомізація</a>
         <a href="#images" data-en="Image generation">Генерація зображень</a>
+        <a href="#mobile" data-en="Mobile app">Мобільний застосунок</a>
         <a href="#security" data-en="Security">Безпека</a>
         <a href="#troubleshooting" data-en="Troubleshooting">Проблеми</a>
       </nav>
@@ -604,6 +605,31 @@ JARVIS: Готово — зберіг картинку й показав її в
         <div class="docs-callout">
           <strong data-en="Prompt tips">Поради до промптів</strong>
           <p data-en="Describe subject, style, composition, lighting and colors. Ask for text in the image only if you really need it — models still misspell words. For portraits choose 1024x1536, for wallpapers 1536x1024.">Описуй сюжет, стиль, композицію, світло й кольори. Проси текст на картинці лише за потреби — моделі досі помиляються в словах. Для портретів обирай 1024x1536, для шпалер — 1536x1024.</p>
+        </div>
+      </section>
+
+      <section id="mobile" class="docs-section">
+        <span class="docs-kicker" data-en="Mobile PWA · GitHub Pages">Мобільний PWA · GitHub Pages</span>
+        <h2 data-en="Jarvis on Android and iPhone">Jarvis на Android та iPhone</h2>
+        <p data-en="Jarvis Mobile is a Progressive Web App served from GitHub Pages at /mobile/. It needs no App Store, Google Play or backend: the browser stores your keys and chat history locally and sends requests directly to the provider you choose.">Jarvis Mobile — прогресивний вебзастосунок (PWA) на GitHub Pages за адресою /mobile/. Йому не потрібні App Store, Google Play чи бекенд: браузер зберігає ключі й історію чату локально, а запити йдуть напряму до обраного провайдера.</p>
+        <div class="docs-cards">
+          <article class="docs-card">
+            <span class="docs-card-num">Android</span>
+            <h3 data-en="Install from Chrome">Встановлення з Chrome</h3>
+            <p data-en="Open the mobile URL → ⋮ menu → «Install app» (or tap «Встановити» in the header). The app appears on the home screen and opens standalone.">Відкрий мобільну адресу → меню ⋮ → «Встановити застосунок» (або кнопка «Встановити» вгорі). Застосунок з'явиться на головному екрані й відкриватиметься без панелей браузера.</p>
+            <a href="mobile/" data-en="Open Jarvis Mobile →">Відкрити Jarvis Mobile →</a>
+          </article>
+          <article class="docs-card">
+            <span class="docs-card-num">iPhone</span>
+            <h3 data-en="Add to Home Screen in Safari">На екран «Домівки» у Safari</h3>
+            <p data-en="Open the mobile URL in Safari → Share → «Add to Home Screen» → «Add». A native signed IPA is not possible without Apple Developer, so this PWA is the iPhone path.">Відкрий мобільну адресу в Safari → «Поділитися» → «На екран “Домівки”» → «Додати». Нативний підписаний IPA без Apple Developer неможливий, тому для iPhone використовується ця PWA.</p>
+            <a href="mobile/" data-en="Open Jarvis Mobile →">Відкрити Jarvis Mobile →</a>
+          </article>
+        </div>
+        <p data-en="Modes: Chat, Coder and Homework. Providers: OpenRouter, Google Gemini, Groq, DeepSeek, Cerebras, Mistral and Together. The service worker caches only the same-origin app shell for offline use; provider requests are never cached or proxied.">Режими: «Розмова», «Кодер» і «ДЗ». Провайдери: OpenRouter, Google Gemini, Groq, DeepSeek, Cerebras, Mistral і Together. Service worker кешує лише same-origin оболонку для офлайну; запити до провайдерів ніколи не кешуються й не проксуються.</p>
+        <div class="docs-callout">
+          <strong data-en="Experimental Android APK">Експериментальний Android APK</strong>
+          <p data-en="The optional Build Android APK job in the Cross-platform release workflow builds the legacy Kivy client through Buildozer. It is allowed to fail and never blocks desktop releases; use the PWA as the primary Android app.">Необов'язковий job Build Android APK у workflow Cross-platform release збирає застосунок на Kivy через Buildozer. Він може падати й не блокує настільні релізи; основним застосунком для Android вважається PWA.</p>
         </div>
       </section>
 

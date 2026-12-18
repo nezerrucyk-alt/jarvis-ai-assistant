@@ -110,12 +110,14 @@ jobs:
     runs-on: ubuntu-22.04
     # The APK is experimental and must not block the desktop release.
     continue-on-error: true
+    # Bound the optional legacy build so it cannot hold the run for hours.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - name: Install Android build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y git zip unzip openjdk-17-jdk autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev cmake libffi-dev libssl-dev
+          sudo apt-get install -y git zip unzip openjdk-17-jdk autoconf automake libtool libltdl-dev pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev cmake libffi-dev libssl-dev
           sudo apt-get install -y libtinfo5 || sudo apt-get install -y libtinfo6
       - uses: actions/setup-python@v5
         with:
@@ -128,7 +130,9 @@ jobs:
       - name: Stage Android release
         run: |
           mkdir -p release
-          find android/bin -maxdepth 1 -type f -name "*.apk" -exec cp {} release/JARVIS-Android.apk \;
+          apk="$(ls -t android/bin/*.apk | head -n 1)"
+          test -n "$apk"
+          cp "$apk" release/JARVIS-Android.apk
       - uses: actions/upload-artifact@v4
         with:
           name: android

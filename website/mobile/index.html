@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#0D1117">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="J.A.R.V.I.S. Mobile — мобільний чат із Джарвісом: розмова, код і режим ДЗ. Працює з екрана Домівки на Android та iPhone.">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://openrouter.ai https://api.groq.com https://generativelanguage.googleapis.com https://api.deepseek.com https://api.cerebras.ai https://api.mistral.ai https://api.together.xyz; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="JARVIS">
+  <title>J.A.R.V.I.S. Mobile</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./mobile.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="J.A.R.V.I.S. Mobile">
+        <img class="brand-mark" src="./icons/icon-192.png" alt="" width="36" height="36">
+        <span class="brand-text">
+          <strong>J.A.R.V.I.S.</strong>
+          <small><span id="versionLabel">2.8.1</span> · MOBILE</small>
+        </span>
+      </a>
+      <div class="top-actions">
+        <button class="icon-btn install-btn" id="installBtn" type="button" hidden>Встановити</button>
+        <button class="icon-btn" id="newChatBtn" type="button" aria-label="Новий чат" title="Новий чат" hidden>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+        </button>
+        <button class="icon-btn" id="settingsBtn" type="button" aria-label="Налаштування" title="Налаштування" aria-haspopup="dialog" aria-controls="settingsDialog">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="offline-bar" id="offlineBar" role="status" hidden>Немає мережі. Чат відкриється, але відповідь не надійде, доки з’єднання не відновиться.</div>
+
+    <main class="chat" id="chat" tabindex="-1">
+      <section class="welcome" id="welcome" hidden>
+        <div class="welcome-mark" aria-hidden="true">
+          <img src="./icons/icon-192.png" alt="" width="72" height="72">
+        </div>
+        <h1>Привіт, я Jarvis.</h1>
+        <p class="welcome-lead">Твій телефон. Твій Jarvis. Завжди під рукою.</p>
+        <div class="key-callout" id="keyCallout" hidden>
+          <p>Додай API-ключ провайдера, щоб почати. Ключ зберігається лише на цьому пристрої.</p>
+          <button class="btn btn-primary" id="keyCalloutBtn" type="button">Додати ключ</button>
+        </div>
+        <div class="suggestions" aria-label="Швидкі завдання">
+          <button class="suggestion" type="button" data-mode="homework" data-prompt="Напиши реферат на тему: ">
+            <span class="suggestion-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
+            <strong>Реферат</strong>
+            <small>Тема, план, висновок</small>
+          </button>
+          <button class="suggestion" type="button" data-mode="homework" data-prompt="Перекажи текст: ">
+            <span class="suggestion-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span>
+            <strong>Переказ тексту</strong>
+            <small>Стисло або докладно</small>
+          </button>
+          <button class="suggestion" type="button" data-mode="homework" data-prompt="Зроби конспект: ">
+            <span class="suggestion-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/></svg></span>
+            <strong>Конспект</strong>
+            <small>Тези, терміни, дати</small>
+          </button>
+          <button class="suggestion" type="button" data-mode="coder" data-prompt="Напиши код: ">
+            <span class="suggestion-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></span>
+            <strong>Код</strong>
+            <small>З поясненням і перевіркою</small>
+          </button>
+        </div>
+        <p class="privacy-note">Історія чату й ключ зберігаються тільки в цьому браузері. Сервера Jarvis немає — запити йдуть напряму до обраного провайдера.</p>
+      </section>
+      <section class="messages" id="messages" role="log" aria-live="polite" aria-label="Розмова"></section>
+    </main>
+
+    <button class="scroll-bottom" id="scrollBottom" type="button" aria-label="Прокрутити вниз" hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+    </button>
+
+    <form class="composer" id="composer" novalidate>
+      <div class="composer-meta">
+        <label class="mode-pick">
+          <span class="sr-only">Режим відповіді</span>
+          <select id="modeSelect" aria-label="Режим відповіді">
+            <option value="chat">Розмова</option>
+            <option value="coder">Кодер</option>
+            <option value="homework">ДЗ</option>
+          </select>
+        </label>
+        <button class="chip-btn" id="modelChip" type="button" aria-label="Змінити модель і провайдера">Модель</button>
+        <span class="status" id="status" role="status">Готовий</span>
+      </div>
+      <div class="composer-row">
+        <textarea id="prompt" rows="1" placeholder="Напиши Jarvis…" aria-label="Повідомлення" enterkeyhint="send" autocomplete="off"></textarea>
+        <button class="send-btn" id="sendBtn" type="submit" aria-label="Надіслати">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+        <button class="stop-btn" id="stopBtn" type="button" aria-label="Зупинити відповідь" hidden>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <dialog class="sheet" id="settingsDialog" aria-labelledby="settingsTitle">
+    <form method="dialog" class="sheet-card" id="settingsForm">
+      <div class="sheet-head">
+        <div>
+          <span class="kicker">J.A.R.V.I.S. MOBILE</span>
+          <h2 id="settingsTitle">Налаштування</h2>
+        </div>
+        <button class="icon-btn" id="closeSettingsBtn" type="submit" value="cancel" formnovalidate aria-label="Закрити">✕</button>
+      </div>
+
+      <div class="sheet-body">
+        <section class="form-section" aria-labelledby="connTitle">
+          <h3 id="connTitle">Підключення</h3>
+          <label class="field">
+            <span>Провайдер</span>
+            <select id="providerSelect"></select>
+          </label>
+          <label class="field">
+            <span>Модель</span>
+            <input id="modelInput" type="text" inputmode="latin" autocomplete="off" autocapitalize="off" spellcheck="false" list="modelSuggestions" placeholder="openrouter/free">
+            <datalist id="modelSuggestions"></datalist>
+          </label>
+          <label class="field">
+            <span>API-ключ</span>
+            <span class="secret-row">
+              <input id="apiKeyInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Встав ключ провайдера">
+              <button class="icon-btn small" id="toggleKeyBtn" type="button" aria-label="Показати ключ" aria-pressed="false">👁</button>
+            </span>
+          </label>
+          <p class="field-hint">Ключ зберігається лише в localStorage цього браузера й надсилається напряму обраному провайдеру. Не входь на чужі пристрої.</p>
+        </section>
+
+        <section class="form-section" aria-labelledby="dataTitle">
+          <h3 id="dataTitle">Дані</h3>
+          <div class="data-actions">
+            <button class="btn btn-ghost" id="clearHistoryBtn" type="button">Очистити чат</button>
+            <button class="btn btn-danger" id="clearKeyBtn" type="button">Видалити ключ</button>
+          </div>
+          <p class="field-hint" id="storageInfo">Історія: 0 повідомлень</p>
+        </section>
+
+        <section class="form-section" aria-labelledby="installTitle" id="installSection">
+          <h3 id="installTitle">Встановлення на телефон</h3>
+          <div id="installAndroid" class="install-steps">
+            <p><strong>Android (Chrome):</strong> меню ⋮ → «Встановити застосунок» або «Додати на головний екран». Також доступна кнопка «Встановити» вгорі, коли браузер запропонує встановлення.</p>
+          </div>
+          <div id="installIos" class="install-steps" hidden>
+            <p><strong>iPhone / iPad (Safari):</strong> кнопка «Поділитися» <svg class="step-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg> → «На екран “Домівки”» → «Додати». Jarvis з’явиться як окремий застосунок.</p>
+          </div>
+          <p class="field-hint installed-note" id="installedNote" hidden>Застосунок уже встановлено на цьому пристрої — відкривай його з екрана Домівки.</p>
+          <button class="btn btn-ghost" id="installHelpBtn" type="button">Встановити застосунок</button>
+        </section>
+
+        <p class="version-line">J.A.R.V.I.S. Mobile · v<span class="js-version">2.8.1</span> · <a href="../docs.html">Документація</a> · <a href="../index.html">Сайт</a></p>
+      </div>
+
+      <div class="sheet-foot">
+        <button class="btn btn-ghost" type="submit" value="cancel" formnovalidate>Скасувати</button>
+        <button class="btn btn-primary" id="saveSettingsBtn" type="submit" value="save">Зберегти</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="./mobile.js" defer></script>
+</body>
+</html>

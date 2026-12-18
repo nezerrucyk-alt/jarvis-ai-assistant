@@ -8,16 +8,26 @@
 
 ## Завантаження
 
-[Відкрити сторінку Jarvis](https://nezerrucyk-alt.github.io/jarvis-ai-assistant/) або переглянути останні збірки у вкладці Releases GitHub:
+[Відкрити сторінку Jarvis](https://nezerrucyk-alt.github.io/jarvis-ai-assistant/) або одразу [мобільний Jarvis](https://nezerrucyk-alt.github.io/jarvis-ai-assistant/mobile/):
 
 - Windows — JARVIS-Windows.exe
 - macOS — JARVIS-macOS.zip
 - Linux — JARVIS-Linux.tar.gz
-- Android — JARVIS-Android.apk
+- Android та iPhone — PWA-застосунок Jarvis Mobile (встановлюється з браузера)
+- Android APK — експериментальний артефакт `Build Android APK (experimental)` у GitHub Actions
 
-Для сторінки завантаження використовується GitHub Pages. Настільні програми збираються на цільовій ОС, Android APK — через Buildozer/Kivy. PyInstaller не є крос-компілятором: збірки Windows, macOS і Linux виконуються окремо на відповідних раннерах GitHub Actions.
+Сторінка завантаження й мобільний застосунок працюють на GitHub Pages. Настільні програми збираються на цільовій ОС, Android APK — через Buildozer/Kivy в необов'язковому job. PyInstaller не є крос-компілятором: збірки Windows, macOS і Linux виконуються окремо на відповідних раннерах GitHub Actions.
 
-## Android
+## Мобільний застосунок (Android та iPhone)
+
+Jarvis Mobile — PWA на GitHub Pages: https://nezerrucyk-alt.github.io/jarvis-ai-assistant/mobile/. Їй не потрібні App Store, Google Play чи власний сервер Jarvis.
+
+- **Android (Chrome):** відкрийте посилання → меню ⋮ → «Встановити застосунок» або кнопка «Встановити» вгорі.
+- **iPhone / iPad (Safari):** відкрийте посилання → «Поділитися» → «На екран “Домівки”» → «Додати».
+
+Є режими «Розмова», «Кодер» і «ДЗ», 7 OpenAI-сумісних провайдерів (OpenRouter, Google Gemini, Groq, DeepSeek, Cerebras, Mistral, Together), історія чату й офлайн-оболонка. API-ключі та історія зберігаються лише в `localStorage` браузера, а запити йдуть напряму до обраного провайдера. Нативний підписаний IPA для iPhone неможливий без Apple Developer, тому PWA — основний мобільний шлях. Експериментальний Android APK збирається окремим необов'язковим job у `.github/workflows/release.yml` і не блокує реліз.
+
+## Android APK і міст до ПК
 
 Застосунок має два варіанти роботи:
 

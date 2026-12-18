@@ -1,11 +1,13 @@
 # J.A.R.V.I.S. — стан проєкту та точка відновлення
 
-Оновлено: 2026-12-16 (2.8.1: редизайн 3.0 фази 1–2, режим ДЗ,
-версія в заголовку вікна). Поточна гілка: `main`; останній релізний
-коміт: `d455002` (тег `v2.7.0`); сайт задеплоєно з `df332da`.
+Оновлено: 2026-12-18 (2.8.1: редизайн 3.0 фази 1–2, режим ДЗ,
+мобільний PWA для Android та iPhone на GitHub Pages). Поточна гілка: `main`;
+останній релізний коміт: `d455002` (тег `v2.7.0`); сайт задеплоєно з `df332da`.
 
 Версія в коді: **2.8.1** (`APP_VERSION`, `modules.__version__`).
 Публічний реліз: **v2.7.0** (15.11.2026); 2.8.1 ще не опублікована.
+Мобільний PWA: `https://nezerrucyk-alt.github.io/jarvis-ai-assistant/mobile/`
+(деплоїться разом із сайтом через `pages.yml`).
 
 ## Де що лежить
 
@@ -26,6 +28,8 @@
 | Плагіни | `C:\Users\nezer\AppData\Roaming\Jarvis\plugins\` |
 | Лог | `C:\Users\nezer\AppData\Roaming\Jarvis\jarvis.log` |
 | Сайт | `C:\Users\nezer\Jarvis\website\` |
+| Мобільний PWA | `C:\Users\nezer\Jarvis\website\mobile\` |
+| Адреса PWA | `https://nezerrucyk-alt.github.io/jarvis-ai-assistant/mobile/` |
 | Marketplace-реєстр | `C:\Users\nezer\Jarvis\assets\marketplace\registry.json` |
 | Marketplace-плагіни | `C:\Users\nezer\Jarvis\assets\marketplace\plugins\` |
 | GitHub-репозиторій | `nezerrucyk-alt/jarvis-ai-assistant` |
@@ -342,11 +346,26 @@ GitHub автора (`@nezerrucyk-alt`). Хеші й розміри в блоц�
   FAQ + FAQ JSON-LD, docs-секції `#offline`, `#automations`, `#marketplace`,
   roadmap Batch 2 у «у роботі».
 
+## Мобільний PWA (18.12.2026)
+
+- Новий клієнт `website/mobile/`: `index.html`, `mobile.css`, `mobile.js`, `manifest.webmanifest`, `sw.js`, іконки 192/512/maskable 512/apple-touch 180. Версія 2.8.1 синхронізована з `APP_VERSION`, `sw.js` (`jarvis-mobile-2.8.1`) і `android/buildozer.spec`.
+- Встановлення: Android Chrome → меню ⋮ → «Встановити застосунок» (ловиться `beforeinstallprompt`, кнопка «Встановити» вгорі); iPhone/iPad Safari → «Поділитися» → «На екран “Домівки”». Нативний підписаний IPA без Apple Developer неможливий, тому для iPhone використовується PWA.
+- Провайдери (7, OpenAI-сумісні, CORS перевірено): OpenRouter, Google Gemini, Groq, DeepSeek, Cerebras, Mistral, Together. Ключі й моделі зберігаються окремо для кожного провайдера в `localStorage` (`jarvis.mobile.settings.v1`), історія — `jarvis.mobile.history.v1` (до 60 повідомлень).
+- Режими відповіді: `chat` (Розмова), `coder` (Кодер), `homework` (ДЗ), інструкції дзеркалять десктопні `RESPONSE_MODES`.
+- Безпека: CSP дозволяє `connect-src` лише до 7 провайдерів; markdown рендериться DOM-API без `innerHTML`, посилання тільки http/https із `noopener noreferrer nofollow`; service worker не торкається cross-origin/API-запитів, кешує лише same-origin оболонку.
+- UX: індикатор набору, зупинка генерації через `AbortController`, помилки з розшифровкою HTTP-статусів і кнопкою retry, офлайн-бар, збереження чернеток при перемиканні провайдера, `visualViewport` для клавіатури iOS, toast у top layer `<dialog>`.
+- Сайт: банер у секції завантажень `website/index.html` (`mobile-banner`) з перекладами `mobTitle/mobLead/mobOpen` для 18 мов; документація `website/docs.html#mobile`; README.
+- CI: `release.yml` → `android` job оновлено (Buildozer, `timeout-minutes: 75`, `continue-on-error`, повніші apt-залежності), `publish` і далі має `needs: [desktop]`. `pages.yml` автоматично деплоїть PWA разом із сайтом на push у `main`.
+- Локальні перевірки: `node --check` для `mobile.js` і `sw.js`; `build/test_mobile_pwa.py` (Playwright + Chrome) — усі перевірки пройдено, скріншоти `build/mobile/01..09*.png`.
+- Незроблено/не перевірено на реальних пристроях: встановлення й запити з власним ключем на справжніх Android та iPhone; зеленої збірки Android APK досі немає.
+
 ## Тести та перевірки
 
 - Повний прогін: `.\.venv\Scripts\python.exe -m unittest discover -s tests`
-  → **288 тестів OK** (2026-12-05).
+  → **312 тестів OK** (2026-12-18).
 - Нові тести:
+  - `tests/test_53_mobile_pwa.py` — 10 тестів (PWA-активи, manifest, CSP, service worker, версії, i18n банера, workflow).
+  - `tests/test_51_sidebar.py`, `tests/test_52_homework_mode.py` — сайдбар і режим ДЗ.
   - `tests/test_49_economy_mode.py` — 6 тестів (економний режим).
   - `tests/test_50_free_models.py` — 7 тестів (каталог безкоштовних).
   - `tests/test_31_wake_word.py` — 15 тестів.
@@ -405,13 +424,15 @@ GitHub автора (`@nezerrucyk-alt`). Хеші й розміри в блоц�
    до переходу збірок на Python 3.12.
 10. Home Assistant URL/токен — досі не налаштовано.
 11. Відкликати/перегенерувати ключ Ashna, який був показаний у чаті.
-12. Android APK CI — експериментальний, зеленої збірки немає.
+12. Android APK CI — експериментальний, зеленої збірки немає; основний Android-шлях — PWA.
 13. Intel macOS — артефакт ще не опублікований (окремий необов'язковий job).
 14. Комерційний підпис — немає; заявка SignPath не подана.
 15. Зібрати Windows exe для 2.8.1, прогнати CI-реліз, оновити хеші,
     розміри й кнопки завантаження на сайті.
 16. Перевірити решту безкоштовних моделей реальними запитами (5 уже
     перевірено 5.12.2026); за потреби прибрати ті, що зникли з каталогу.
+17. Перевірити PWA на реальних Android (Chrome) та iPhone (Safari):
+    встановлення на екран Домівки, запит із власним API-ключем, офлайн-оболонка.
 
 ## Важливі нюанси
 
@@ -429,6 +450,17 @@ GitHub автора (`@nezerrucyk-alt`). Хеші й розміри в блоц�
   треба `pip install -r requirements-wake.txt`.
 - GitHub Pages підставляє `__GITHUB_REPOSITORY__` / `__SITE_URL__` у
   HTML/XML/TXT через `pages.yml`; локально JS має fallback.
+- Мобільна PWA (`website/mobile/`) не має бекенда: ключі й історія — лише в
+  `localStorage` браузера, запити йдуть напряму до провайдера. CSP
+  `connect-src` обмежений 7 провайдерами; service worker кешує лише
+  same-origin оболонку й не торкається API-запитів.
+- iPhone: нативний підписаний IPA без Apple Developer неможливий; установка
+  через Safari → «Поділитися» → «На екран “Домівки”». Android: Chrome →
+  «Встановити застосунок». `pages.yml` деплоїть PWA разом із сайтом на push
+  у `main` (шлях `/jarvis-ai-assistant/mobile/`).
+- `android/buildozer.spec` версія 2.8.1; APK job у `release.yml` має
+  `continue-on-error: true` і `timeout-minutes: 75`, не входить у `needs`
+  для `publish` і не блокує реліз.
 - `website/downloads/JARVIS.exe` ігнорується git.
 - macOS/Linux: чат, голос, плагіни, vision, переклад, Home Assistant;
   повне керування ПК, глобальні гарячі клавіші, ґеймерський оверлей і
