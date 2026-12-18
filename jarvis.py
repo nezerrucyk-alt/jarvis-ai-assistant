@@ -6252,17 +6252,71 @@ class JarvisApp:
             font=(MONO_FONT, 7, "bold"),
         ).pack(anchor="w")
         self._welcome_title = tk.Label(
-            hero_text, text=self.tr("welcome.title"), bg=BG, fg=TEXT,
-            font=(UI_FONT, 15, "bold"),
+            hero_text, text=self.tr("welcome.greeting"), bg=BG, fg=TEXT,
+            font=(UI_FONT, 16, "bold"),
         )
         self._welcome_title.pack(anchor="w", pady=(1, 0))
         self._welcome_sub = tk.Label(
             hero_text,
-            text=self.tr("welcome.subtitle"),
+            text=self.tr("welcome.tagline"),
             bg=BG, fg=MUTED, font=(UI_FONT, 9),
             wraplength=620, justify="left",
         )
         self._welcome_sub.pack(anchor="w", pady=(1, 0))
+
+        # Suggestion cards based on real features (shown when chat is empty).
+        self._welcome_cards_panel = tk.Frame(col, bg=BG)
+        self._welcome_cards: list[tuple[tk.Frame, tk.Label, tk.Label, str, str]] = []
+        card_specs = (
+            ("◈", "welcome.card1_title", "welcome.card1_desc", self._on_scan),
+            ("⇄", "welcome.card2_title", "welcome.card2_desc", self._on_translate),
+            ("⟨/⟩", "welcome.card3_title", "welcome.card3_desc", self._activate_coder_mode_card),
+            ("☀", "welcome.card4_title", "welcome.card4_desc", self.open_briefing),
+        )
+        for col_idx in (0, 1):
+            self._welcome_cards_panel.columnconfigure(col_idx, weight=1, uniform="wcard")
+        for idx, (icon, title_key, desc_key, action) in enumerate(card_specs):
+            r, c = divmod(idx, 2)
+            card = tk.Frame(
+                self._welcome_cards_panel, bg=PANEL,
+                highlightthickness=1, highlightbackground=LINE,
+                cursor="hand2", takefocus=1, highlightcolor=CYAN,
+            )
+            card.grid(row=r, column=c, sticky="nsew", padx=4, pady=4)
+            title_lbl = tk.Label(
+                card, text=f"{icon}  {self.tr(title_key)}",
+                bg=PANEL, fg=TEXT, font=(UI_FONT, 9, "bold"),
+                anchor="w", padx=12, cursor="hand2",
+            )
+            title_lbl.pack(fill="x", pady=(8, 1))
+            desc_lbl = tk.Label(
+                card, text=self.tr(desc_key),
+                bg=PANEL, fg=MUTED, font=(UI_FONT, 8),
+                anchor="w", justify="left", wraplength=280,
+                padx=12, cursor="hand2",
+            )
+            desc_lbl.pack(fill="x", pady=(0, 8))
+            for w in (card, title_lbl, desc_lbl):
+                w.bind("<Button-1>", lambda _e, cb=action: cb())
+                w.bind(
+                    "<Enter>",
+                    lambda _e, cf=card, tl=title_lbl, dl=desc_lbl: (
+                        cf.config(bg=PANEL_ALT, highlightbackground=CYAN),
+                        tl.config(bg=PANEL_ALT),
+                        dl.config(bg=PANEL_ALT),
+                    ),
+                )
+                w.bind(
+                    "<Leave>",
+                    lambda _e, cf=card, tl=title_lbl, dl=desc_lbl: (
+                        cf.config(bg=PANEL, highlightbackground=LINE),
+                        tl.config(bg=PANEL),
+                        dl.config(bg=PANEL),
+                    ),
+                )
+            card.bind("<Return>", lambda _e, cb=action: cb())
+            card.bind("<space>", lambda _e, cb=action: cb())
+            self._welcome_cards.append((card, title_lbl, desc_lbl, title_key, desc_key))
 
         # ── кастомний блок, який малює код користувача ──────────────────────
         self.custom_panel = tk.Frame(
@@ -8303,14 +8357,24 @@ class JarvisApp:
         except Exception:  # noqa: BLE001
             pass
         for attr, key in (
-            ("_welcome_title", "welcome.title"),
-            ("_welcome_sub", "welcome.subtitle"),
+            ("_welcome_title", "welcome.greeting"),
+            ("_welcome_sub", "welcome.tagline"),
             ("_composer_hint", "composer.hint"),
             ("_speak_check", "composer.speak"),
         ):
             widget = getattr(self, attr, None)
             if widget is not None:
                 widget.config(text=self.tr(key))
+        card_icons = ("◈", "⇄", "⟨/⟩", "☀")
+        for idx, (_card, title_lbl, desc_lbl, t_key, d_key) in enumerate(
+            getattr(self, "_welcome_cards", [])
+        ):
+            try:
+                icon = card_icons[idx] if idx < len(card_icons) else "·"
+                title_lbl.config(text=f"{icon}  {self.tr(t_key)}")
+                desc_lbl.config(text=self.tr(d_key))
+            except tk.TclError:
+                pass
         try:
             self.mic_btn.config(text=f"◉  {self.tr('composer.voice')}")
             self.queue_btn.config(text=self.tr("composer.queue"))
@@ -8828,10 +8892,33 @@ class JarvisApp:
                 if not self._chat_is_empty(chat) or (keep_id and chat.get("id") == keep_id)
             ]
 
+    def _activate_coder_mode_card(self) -> None:
+        self._on_mode_change(RESPONSE_MODES["coder"]["label"])
+        try:
+            self.entry.focus_set()
+        except tk.TclError:
+            pass
+
+    def _update_welcome_cards_visibility(self) -> None:
+        panel = getattr(self, "_welcome_cards_panel", None)
+        if panel is None:
+            return
+        try:
+            is_empty = self._chat_is_empty(self.current_chat or {})
+            compact = bool((self.customization.get("layout") or {}).get("compact"))
+            if is_empty and not compact:
+                if not panel.winfo_ismapped():
+                    panel.pack(fill="x", padx=4, pady=(0, 6), after=self._hero)
+            else:
+                panel.pack_forget()
+        except tk.TclError:
+            pass
+
     def _update_chat_title(self) -> None:
         label = getattr(self, "chat_title_label", None)
         if label is None:
             return
+        self._update_welcome_cards_visibility()
         try:
             if not label.winfo_exists():
                 return
