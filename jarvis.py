@@ -12214,6 +12214,48 @@ class JarvisApp:
         footer.pack(side="bottom", fill="x")
         tk.Frame(footer, bg=LINE, height=1).pack(fill="x")
 
+        cat_bar = tk.Frame(dialog, bg=SIDEBAR)
+        cat_bar.pack(side="top", fill="x")
+        tk.Frame(dialog, bg=LINE, height=1).pack(side="top", fill="x")
+        cat_buttons: dict[str, tk.Button] = {}
+        cat_markers: dict[str, tk.Widget] = {}
+
+        def _jump_to_category(cat_key: str) -> None:
+            for k, b in cat_buttons.items():
+                active = k == cat_key
+                b.config(
+                    bg=PANEL_ALT if active else SIDEBAR,
+                    fg=CYAN if active else MUTED,
+                )
+            marker = cat_markers.get(cat_key)
+            if marker is None:
+                return
+            try:
+                dialog.update_idletasks()
+                total_h = max(1, win.winfo_reqheight())
+                y = max(0, marker.winfo_y() - 8)
+                canvas.yview_moveto(min(1.0, y / total_h))
+            except tk.TclError:
+                pass
+
+        for cat_key, i18n_key in (
+            ("models", "settings.cat.models"),
+            ("general", "settings.cat.general"),
+            ("voice", "settings.cat.voice"),
+            ("appearance", "settings.cat.appearance"),
+            ("shortcuts", "settings.cat.shortcuts"),
+        ):
+            btn = tk.Button(
+                cat_bar, text=self.tr(i18n_key),
+                command=lambda k=cat_key: _jump_to_category(k),
+                bg=SIDEBAR, fg=MUTED, activebackground=PANEL_ALT,
+                activeforeground=TEXT, relief="flat", bd=0,
+                font=(UI_FONT, 8, "bold"), padx=12, pady=8,
+                cursor="hand2", highlightthickness=0,
+            )
+            btn.pack(side="left")
+            cat_buttons[cat_key] = btn
+
         shell = tk.Frame(dialog, bg=BG)
         shell.pack(fill="both", expand=True)
         canvas = tk.Canvas(shell, bg=BG, highlightthickness=0, bd=0)
@@ -12259,8 +12301,15 @@ class JarvisApp:
                 text="Ключ вставлено локально. Натисни «ЗБЕРЕГТИ».", fg=CYAN_DIM
             )
 
+        models_heading = tk.Label(
+            win, text=self.tr("settings.cat.models").upper(),
+            bg=BG, fg=TEXT, font=(UI_FONT, 11, "bold"),
+        )
+        models_heading.pack(anchor="w", padx=18, pady=(14, 0))
+        cat_markers["models"] = models_heading
+
         tk.Label(win, text="КЛЮЧ OPENROUTER", bg=BG, fg=CYAN_DIM,
-                 font=(MONO_FONT, 9)).pack(anchor="w", padx=18, pady=(18, 2))
+                 font=(MONO_FONT, 9)).pack(anchor="w", padx=18, pady=(10, 2))
         key_var = tk.StringVar(value=self.cfg.get("openrouter_key", ""))
         openrouter_key_row = tk.Frame(win, bg=BG)
         openrouter_key_row.pack(fill="x", padx=18)
@@ -12703,9 +12752,16 @@ class JarvisApp:
             bg=BG, fg=MUTED, font=(UI_FONT, 8),
         ).pack(anchor="w", padx=18, pady=(2, 0))
 
+        general_heading = tk.Label(
+            win, text=self.tr("settings.cat.general").upper(),
+            bg=BG, fg=TEXT, font=(UI_FONT, 11, "bold"),
+        )
+        general_heading.pack(anchor="w", padx=18, pady=(18, 0))
+        cat_markers["general"] = general_heading
+
         tk.Label(win, text="ПОСИЛАННЯ НА ТВОЮ СТОРІНКУ PRIVATE SERVER", bg=BG,
                  fg=CYAN_DIM, font=(MONO_FONT, 9)).pack(anchor="w", padx=18,
-                                                          pady=(10, 2))
+                                                          pady=(8, 2))
         roblox_server_var = tk.StringVar(
             value=self.cfg.get("roblox_private_server", "")
         )
@@ -12731,8 +12787,15 @@ class JarvisApp:
                                    activeforeground=CYAN)
         ui_lang_box.pack(fill="x", padx=18)
 
+        voice_heading = tk.Label(
+            win, text=self.tr("settings.cat.voice").upper(),
+            bg=BG, fg=TEXT, font=(UI_FONT, 11, "bold"),
+        )
+        voice_heading.pack(anchor="w", padx=18, pady=(18, 0))
+        cat_markers["voice"] = voice_heading
+
         row = tk.Frame(win, bg=BG)
-        row.pack(fill="x", padx=18, pady=(12, 0))
+        row.pack(fill="x", padx=18, pady=(8, 0))
 
         left = tk.Frame(row, bg=BG)
         left.pack(side="left", fill="x", expand=True)
@@ -13194,8 +13257,54 @@ class JarvisApp:
                   activebackground=PANEL_ALT, activeforeground=TEXT, relief="flat",
                   font=(UI_FONT, 10), padx=14, pady=8).pack(side="right", padx=(0, 8))
 
+        appearance_heading = tk.Label(
+            win, text=self.tr("settings.cat.appearance").upper(),
+            bg=BG, fg=TEXT, font=(UI_FONT, 11, "bold"),
+        )
+        appearance_heading.pack(anchor="w", padx=18, pady=(18, 2))
+        cat_markers["appearance"] = appearance_heading
+        tk.Button(
+            win, text=f"✦  {self.tr('sidebar.customize')}",
+            command=lambda: (dialog.destroy(), self.open_customize()),
+            bg=PANEL, fg=CYAN_DIM, activebackground=PANEL_ALT,
+            activeforeground=TEXT, relief="flat", bd=0,
+            font=(UI_FONT, 9), padx=12, pady=6, cursor="hand2",
+            highlightthickness=1, highlightbackground=LINE,
+        ).pack(anchor="w", padx=18, pady=(2, 4))
+
+        shortcuts_heading = tk.Label(
+            win, text=self.tr("settings.cat.shortcuts").upper(),
+            bg=BG, fg=TEXT, font=(UI_FONT, 11, "bold"),
+        )
+        shortcuts_heading.pack(anchor="w", padx=18, pady=(16, 2))
+        cat_markers["shortcuts"] = shortcuts_heading
+        sc_card = tk.Frame(
+            win, bg=PANEL, highlightthickness=1, highlightbackground=LINE,
+        )
+        sc_card.pack(fill="x", padx=18, pady=(2, 8))
+        for combo, desc in (
+            ("Ctrl+Alt+J", "Голосовий запит (Windows)"),
+            ("Ctrl+Alt+S", "Сканувати екран (Windows)"),
+            ("Ctrl+Alt+T", "Перекласти екран (Windows)"),
+            ("Ctrl+B", "Згорнути / розгорнути бічну панель"),
+            ("Enter / Shift+Enter", "Надіслати / новий рядок"),
+            ("Ctrl+Enter", "Додати в чергу"),
+            ("Esc", "Скасувати відповідь або закрити панель"),
+        ):
+            sc_row = tk.Frame(sc_card, bg=PANEL)
+            sc_row.pack(fill="x", padx=10, pady=2)
+            tk.Label(
+                sc_row, text=combo, bg=PANEL, fg=CYAN_DIM,
+                font=(MONO_FONT, 8, "bold"), width=20, anchor="w",
+            ).pack(side="left")
+            tk.Label(
+                sc_row, text=desc, bg=PANEL, fg=MUTED,
+                font=(UI_FONT, 8), anchor="w",
+            ).pack(side="left")
+
         tk.Label(win, text="Ключ зберігається локально у %APPDATA%\\Jarvis\\config.json",
                  bg=BG, fg=MUTED_DIM, font=(UI_FONT, 8)).pack(anchor="w", padx=18, pady=(4, 0))
+        _jump_to_category("models")
 
 
 # ── self-test ────────────────────────────────────────────────────────────────
