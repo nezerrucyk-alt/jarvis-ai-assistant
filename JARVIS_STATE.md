@@ -1,11 +1,12 @@
 # J.A.R.V.I.S. — стан проєкту та точка відновлення
 
 Оновлено: 2026-12-19 (2.8.1: редизайн 3.0 фази 1–7, режим ДЗ,
-мобільний PWA для Android та iPhone на GitHub Pages, 321 тест OK).
-Поточна гілка: `main`; останній релізний коміт: `d455002` (тег `v2.7.0`); сайт задеплоєно з `df332da`.
+мобільний PWA для Android та iPhone на GitHub Pages, 321 тест OK;
+v2.8.1 опубліковано, сайт оновлено й задеплоєно).
+Поточна гілка: `main`; останній релізний коміт: `a86f5ba` (тег `v2.8.1`); сайт задеплоєно з `19733d9`.
 
 Версія в коді: **2.8.1** (`APP_VERSION`, `modules.__version__`).
-Публічний реліз: **v2.7.0** (15.11.2026); 2.8.1 ще не опублікована.
+Публічний реліз: **v2.8.1** (19.12.2026), https://github.com/nezerrucyk-alt/jarvis-ai-assistant/releases/tag/v2.8.1 — без Intel macOS zip і без Android APK.
 Мобільний PWA: `https://nezerrucyk-alt.github.io/jarvis-ai-assistant/mobile/`
 (деплоїться разом із сайтом через `pages.yml`).
 
@@ -34,12 +35,25 @@
 | Marketplace-плагіни | `C:\Users\nezer\Jarvis\assets\marketplace\plugins\` |
 | GitHub-репозиторій | `nezerrucyk-alt/jarvis-ai-assistant` |
 | GitHub Pages | `https://nezerrucyk-alt.github.io/jarvis-ai-assistant/` |
-| Останній реліз | `https://github.com/nezerrucyk-alt/jarvis-ai-assistant/releases/tag/v2.7.0` |
+| Останній реліз | `https://github.com/nezerrucyk-alt/jarvis-ai-assistant/releases/tag/v2.8.1` |
 | Лог останньої збірки | `C:\Users\nezer\Jarvis\build_last.log` |
 | Журнал змін | `C:\Users\nezer\Jarvis\CHANGES_SUMMARY.md` |
 | Стан проєкту | `C:\Users\nezer\Jarvis\JARVIS_STATE.md` (цей файл) |
 
 ## Актуальний білд і реліз
+
+Опублікований v2.8.1 (19.12.2026, тег `v2.8.1` на `a86f5ba`, CI run `50462011940`):
+
+- Обов'язкова матриця `desktop` (Windows job `155703517908`, macOS `155703517925`, Linux `155703517971`) — success; `publish` (job `155704031705`) — success за 23 с. Необов'язковий `Build desktop (macOS Intel, optional)` (`155703517721`) — success за 3m 42s (`macos-15-intel` з повідомленням про непідтримувану платформу), але його артефакт не потрапив у реліз, бо `publish` має `needs: [desktop]` і завантажує лише обов'язкову матрицю. `Build Android APK (experimental)` (`155703517933`) — failed за 1m 11s, exit code 1.
+- Windows installer `JARVIS-Setup.exe` — 96 283 670 байт (96.3 МБ), SHA256 `6feb85924de471c9e8531da1354d8c550ab6fde6202e71231ebd415ddf93a1f1`.
+- Windows portable `JARVIS-Windows.exe` — 99 070 181 байт (99.1 МБ), SHA256 `41aa2e0bcfc258b00ab64f9f011060aa24cddae9d9f944333cd39e47c72f1d42`.
+- macOS `JARVIS-macOS.zip` — 81 435 162 байт (81.4 МБ), SHA256 `251e6f6d27245fc56d7f4ddd396b4f1708eef5bd76297b6e1996fa106b4d2f1d` (лише Apple Silicon).
+- Linux `JARVIS-Linux.tar.gz` — 111 031 265 байт (111.0 МБ), SHA256 `217cec948ace7e9966663e9491731b54e622a7c5accaea09f9f0a83bf5736bdb`.
+- `SHA256SUMS.txt` — 337 байтів, SHA256 `b62a2e9b164295b2063389fc4a23cb1267808456876b335bf2567f5fd2df690f`; build provenance/атестації створені для збірок, хеші збігаються з `SHA256SUMS.txt` і сайтом.
+- `JARVIS-macOS-Intel.zip` і Android APK у релізі відсутні (див. jobs вище).
+- 2.8.1: редизайн 3.0 фази 1–7, режим «ДЗ», мобільний PWA `/mobile/` (7 провайдерів, режими «Розмова» / «Кодер» / «ДЗ»), заголовок вікна `J.A.R.V.I.S. 2.8.1 · Command Deck`, 321 тест OK.
+- 2.8.0 (12.12.2026): економний режим `token_saver` (відповідь до 700 токенів), каталог 62 безкоштовних/free-tier моделей серед 114 у 16 провайдерів, група «Безкоштовні · 62», 15 курованих безкоштовних fallback, 288 тестів OK; реліз https://github.com/nezerrucyk-alt/jarvis-ai-assistant/releases/tag/v2.8.0.
+- Windows/macOS непідписані; SmartScreen і Gatekeeper попереджають.
 
 Локальна збірка 2.8.1 (19.12.2026, редизайн 3.0, фази 1–7):
 
@@ -57,7 +71,7 @@
   і активний трей; інтерактивний UI саме в exe не перевірявся (UI тестовано
   з вихідного коду).
 
-Опублікований v2.7.0 (15.11.2026):
+Попередній опублікований v2.7.0 (15.11.2026):
 
 - Windows portable `JARVIS-Windows.exe` — 98 849 778 байт,
   SHA256 `1c25e5cc0a9f3227430c86f01db5909dab211a9e981256298427406a5e6386c3`.
@@ -85,11 +99,15 @@
   у git живе лише `render_tiktok_01.py`, медіа їде в GitHub Release.
 - Windows/macOS непідписані; SmartScreen і Gatekeeper попереджають.
 
-`website/index.html` оновлено на 2.7.0 / 15.11.2026: changelog 2.7.0, кнопки
-ведуть на v2.7.0, п'яте TikTok-відео, секція відео з MP4 та посилання на
-GitHub автора (`@nezerrucyk-alt`). Хеші й розміри в блоці перевірки оновлені
-під опублікований CI-реліз. JS і далі підтягує останній non-prerelease реліз
-і віддає перевагу setup-ассету.
+Сайт оновлено й задеплоєно з `19733d9` (19.12.2026, `pages.yml` run `50463090328`,
+job `deploy` success): `index.html`/`docs.html`/`roadmap.html`/`sitemap.xml` на
+2.8.1, 114 моделей / 62 безкоштовні, режим «ДЗ», PWA `/mobile/`, нові скріншоти
+редизайну 3.0 (`screenshot-main.png`, `screenshot-settings.png`), розміри
+96.3/99.1/81.4/111.0 МБ, хеші й кнопки `v2.8.1`; статичний Intel-лінк
+прихований, доки ассета немає. Live-перевірка: index/docs/roadmap/mobile/
+sitemap/app.js — 200, плейсхолдери замінені, скріншоти збігаються з локальними
+за SHA256, завантаження віддають очікуваний Content-Length, `SHA256SUMS.txt`
+містить 4 хеші v2.8.1; mobile SW активний із кешем `jarvis-mobile-2.8.1`.
 
 Дизайн сайту переведено на плоский стиль (`aed902d`): майже чорний фон,
 тонкі лінії, суцільні сині кнопки, двоколонковий редакційний список
@@ -396,7 +414,7 @@ GitHub автора (`@nezerrucyk-alt`). Хеші й розміри в блоц�
 ## Тести та перевірки
 
 - Повний прогін: `.\.venv\Scripts\python.exe -m unittest discover -s tests`
-  → **312 тестів OK** (2026-12-18).
+  → **321 тест OK** (2026-12-19, коміт `a86f5ba`; раніше 312 OK після PWA і 288 OK для 2.8.0).
 - Нові тести:
   - `tests/test_53_mobile_pwa.py` — 10 тестів (PWA-активи, manifest, CSP, service worker, версії, i18n банера, workflow).
   - `tests/test_51_sidebar.py`, `tests/test_52_homework_mode.py` — сайдбар і режим ДЗ.
@@ -415,12 +433,18 @@ GitHub автора (`@nezerrucyk-alt`). Хеші й розміри в блоц�
   docs search працює. Звіт: `build/webcheck/report.json`.
 - HTML/JSON-LD: без дублів `id`, валідний JSON-LD на index/docs/roadmap.
 - `node --check website/assets/app.js` — OK; YAML workflows — OK.
-- Live-сайт після деплою `fe9e7f4`: версія 2.2.0, дата 14.11.2026,
-  посилання `v2.2.0`, нові SHA256, roadmap із «2.2.0 · випущено»;
-  плейсхолдери `__GITHUB_REPOSITORY__` / `__SITE_URL__` замінені.
+- Live-сайт після деплою `19733d9`: 2.8.1 / 19.12.2026, 114 моделей / 62 безкоштовні,
+  «ДЗ», PWA `/mobile/`, нові хеші/розміри/лінки; плейсхолдери
+  `__GITHUB_REPOSITORY__` / `__SITE_URL__` замінені; деталі — у розділі
+  «Актуальний білд і реліз».
 
 ## Стан CI
 
+- `Cross-platform release` для `a86f5ba` (тег `v2.8.1`): run `50462011940` —
+  `desktop` (Windows/macOS/Linux) success, `publish` success (23 с);
+  `Build desktop (macOS Intel, optional)` success, але артефакт не додано в
+  реліз; `Build Android APK (experimental)` failed (1m 11s, exit 1).
+- `Publish download site` для `19733d9`: run `50463090328` — job `deploy` success.
 - `Cross-platform release` для `c7f04bb` (тег `v2.2.0`): job
   `Publish GitHub release` — **success**, Windows/macOS/Linux зібрано,
   `SHA256SUMS.txt` і GitHub build provenance/атестації створені. Сам run
@@ -458,11 +482,11 @@ GitHub автора (`@nezerrucyk-alt`). Хеші й розміри в блоц�
    до переходу збірок на Python 3.12.
 10. Home Assistant URL/токен — досі не налаштовано.
 11. Відкликати/перегенерувати ключ Ashna, який був показаний у чаті.
-12. Android APK CI — експериментальний, зеленої збірки немає; основний Android-шлях — PWA.
-13. Intel macOS — артефакт ще не опублікований (окремий необов'язковий job).
+12. Android APK CI — експериментальний, зеленої збірки немає (у run `50462011940` job `Build Android APK (experimental)` failed за 1m 11s, exit 1); основний Android-шлях — PWA.
+13. Intel macOS — job `macos-15-intel` у run `50462011940` успішний, але `JARVIS-macOS-Intel.zip` не потрапив у реліз, бо `publish` завантажує лише обов'язкову матрицю `desktop`; треба додати Intel-артефакт у `publish`.
 14. Комерційний підпис — немає; заявка SignPath не подана.
-15. Зібрати Windows exe для 2.8.1, прогнати CI-реліз, оновити хеші,
-    розміри й кнопки завантаження на сайті.
+15. ~~Зібрати Windows exe для 2.8.1, прогнати CI-реліз, оновити хеші,
+    розміри й кнопки завантаження на сайті~~ — зроблено 19.12.2026 (`v2.8.1`, сайт `19733d9`).
 16. Перевірити решту безкоштовних моделей реальними запитами (5 уже
     перевірено 5.12.2026); за потреби прибрати ті, що зникли з каталогу.
 17. Перевірити PWA на реальних Android (Chrome) та iPhone (Safari):
@@ -503,6 +527,8 @@ GitHub автора (`@nezerrucyk-alt`). Хеші й розміри в блоц�
   `if: always() && needs.desktop.result == 'success'`; Android та Intel macOS
   не блокують реліз. Intel-джоб тепер на `macos-15-intel` (старий `macos-13`
   більше не доступний). Для атестацій потрібен дозвіл `attestations: write`.
+  Артефакт Intel-джоба не потрапляє в реліз, бо `publish` завантажує лише
+  обов'язкову матрицю `desktop`; треба окремо додати його до `publish`.
 - Windows-ассет релізу називається `JARVIS-Windows.exe`; автооновлення
   приймає і його, і `JARVIS.exe` (другий має пріоритет).
 - `requirements.txt`: `pycaw`/`comtypes` лише для Windows.

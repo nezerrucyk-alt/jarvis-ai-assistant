@@ -19,8 +19,9 @@
 - Заголовок вікна показує версію: `J.A.R.V.I.S. 2.8.1 · Command Deck`.
 - Мобільний застосунок Jarvis Mobile: PWA на GitHub Pages (`/mobile/`) для Android та iPhone без App Store, Google Play чи бекенда. Встановлення з Chrome («Встановити застосунок») і Safari («На екран “Домівки”»), 7 OpenAI-сумісних провайдерів, ключі й історія лише в `localStorage`, режими «Розмова» / «Кодер» / «ДЗ», офлайн-оболонка через service worker, markdown без `innerHTML`, зупинка генерації, retry та інструкції для обох платформ.
 - На головній сторінці сайту додано банер «Jarvis у твоєму телефоні» з посиланням на PWA, перекладений усіма 18 мовами (`website/assets/i18n.js`); оновлено `website/docs.html` і `README.md`.
-- Експериментальний Android APK: `android/buildozer.spec` оновлено до 2.8.1, job `Build Android APK (experimental)` отримав `timeout-minutes: 75`, повніші залежності збірки й лишається необов'язковим (`continue-on-error`, не блокує `publish`).
-- Тести: **312 OK** (додано `tests/test_53_mobile_pwa.py` — 10 тестів); локальний Playwright-смоук PWA `build/test_mobile_pwa.py` — усі перевірки пройдено.
+- Експериментальний Android APK: `android/buildozer.spec` оновлено до 2.8.1, job `Build Android APK (experimental)` отримав `timeout-minutes: 75`, повніші залежності збірки й лишається необов'язковим (`continue-on-error`, не блокує `publish`). У run `50462011940` цей job упав за 1m 11s (exit 1), тому APK у релізі v2.8.1 немає.
+- Проміжний прогін після PWA-тестів: **312 OK** (додано `tests/test_53_mobile_pwa.py` — 10 тестів); локальний Playwright-смоук PWA `build/test_mobile_pwa.py` — усі перевірки пройдено; фінальний прогін із `test_54_redesign_ui.py` — **321 OK**.
+- Реліз v2.8.1 опубліковано 19.12.2026 (run `50462011940`): `desktop` + `publish` success, необов'язковий Intel-джоб success без ассета в релізі, Android failed; сайт задеплоєно з `19733d9` (run `50463090328`). Деталі — у розділі «Публікація 2.8.1».
 
 ## Попередній білд — 2.8.0
 
@@ -146,3 +147,15 @@
   - `JARVIS-macOS.zip` — macOS 11+ Apple Silicon, 81 075 776 байт, SHA256 `3DD71456378108316122B3B0720085E70D75649C05B66529DE820BB087CB5D11`.
   - `JARVIS-Linux.tar.gz` — Linux x86_64, 110 618 107 байт, SHA256 `933D05E6E17FBDE348BC48FE711F4C3409215302F08D1068B06EC4C577BBF060`.
 - `SHA256SUMS.txt` і GitHub build provenance опубліковані; атестації пройшли.
+
+## Публікація 2.8.1 (19.12.2026)
+
+- GitHub Release: https://github.com/nezerrucyk-alt/jarvis-ai-assistant/releases/tag/v2.8.1 (опубліковано 07:54:02Z; тег на `a86f5ba`).
+- CI run `50462011940`: `desktop` (Windows/macOS/Linux) — success, `publish` — success; `Build desktop (macOS Intel, optional)` — success, але артефакт не додано в реліз; `Build Android APK (experimental)` — failed (1m 11s, exit 1).
+- `JARVIS-Setup.exe` — 96 283 670 Б (96.3 МБ), SHA256 `6feb85924de471c9e8531da1354d8c550ab6fde6202e71231ebd415ddf93a1f1`.
+- `JARVIS-Windows.exe` — 99 070 181 Б (99.1 МБ), SHA256 `41aa2e0bcfc258b00ab64f9f011060aa24cddae9d9f944333cd39e47c72f1d42`.
+- `JARVIS-macOS.zip` — 81 435 162 Б (81.4 МБ), SHA256 `251e6f6d27245fc56d7f4ddd396b4f1708eef5bd76297b6e1996fa106b4d2f1d` (Apple Silicon).
+- `JARVIS-Linux.tar.gz` — 111 031 265 Б (111.0 МБ), SHA256 `217cec948ace7e9966663e9491731b54e622a7c5accaea09f9f0a83bf5736bdb`.
+- `SHA256SUMS.txt` — 337 Б, SHA256 `b62a2e9b164295b2063389fc4a23cb1267808456876b335bf2567f5fd2df690f`.
+- Intel macOS zip і Android APK у релізі відсутні.
+- Сайт: https://nezerrucyk-alt.github.io/jarvis-ai-assistant/ (деплой з `19733d9`, run `50463090328` → success), PWA: https://nezerrucyk-alt.github.io/jarvis-ai-assistant/mobile/.
