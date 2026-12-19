@@ -20,6 +20,41 @@ class RedesignUiTests(JarvisAppEnv):
         self.assertIn("def hi():", text)
         self.assertTrue(app._log_action_widgets)
 
+    def test_chat_auto_scrolls_and_scroll_button(self) -> None:
+        app = self.make_app()
+        app.root.deiconify()
+        app.root.geometry("1240x860+40+40")
+        pump(app.root, 250)
+        app.log.config(state="normal")
+        app.log.delete("1.0", "end")
+        app.log.config(state="disabled")
+        for i in range(6):
+            app._log("you", f"Питання {i}")
+            app._log(
+                "jarvis",
+                f"# Заголовок {i}\n"
+                + "Довга відповідь. " * 24
+                + "\n```python\ndef hi():\n    return 1\n```",
+            )
+        pump(app.root, 350)
+        self.assertGreaterEqual(app.log.yview()[1], 0.99)
+        self.assertEqual(app._scroll_bottom_btn.winfo_manager(), "")
+        self.assertIn("J.A.R.V.I.S.\nЗаголовок 0", self.log_text(app))
+
+        # Scrolled up: a new message must not drag the view down; button appears.
+        app.log.yview_moveto(0.0)
+        pump(app.root, 120)
+        self.assertEqual(app._scroll_bottom_btn.winfo_manager(), "place")
+        app._log("jarvis", "Ще одна відповідь\n" + "текст " * 40)
+        pump(app.root, 150)
+        self.assertLess(app.log.yview()[1], 0.99)
+        self.assertEqual(app._scroll_bottom_btn.winfo_manager(), "place")
+
+        app._scroll_bottom_btn.invoke()
+        pump(app.root, 150)
+        self.assertGreaterEqual(app.log.yview()[1], 0.99)
+        self.assertEqual(app._scroll_bottom_btn.winfo_manager(), "")
+
     def test_regenerate_and_error_retry_bars(self) -> None:
         app = self.make_app()
         app._last_user_prompt = "тестовий запит"
@@ -44,8 +79,14 @@ class RedesignUiTests(JarvisAppEnv):
         app.entry.delete("1.0", "end")
         app.entry.insert("1.0", "a\nb\nc\nd\ne")
         app._resize_composer_entry()
+        pump(app.root, 80)
         self.assertGreaterEqual(int(app.entry.cget("height")), 5)
         self.assertLessEqual(int(app.entry.cget("height")), 6)
+        wanted = app.composer.body.winfo_reqheight() + 2 * app.composer._radius
+        self.assertGreaterEqual(int(app.composer.cget("height")), wanted)
+        app.entry.delete("1.0", "end")
+        app._resize_composer_entry()
+        self.assertEqual(int(app.entry.cget("height")), 2)
 
         ime_event = SimpleNamespace(keysym="Process", keycode=229)
         self.assertTrue(app._is_ime_event(ime_event))

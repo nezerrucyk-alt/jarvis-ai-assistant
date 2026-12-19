@@ -582,15 +582,50 @@ def apply_theme(
             pass
 
     if isinstance(widget, tk.Text):
-        for tag, role in (
+        foreground_tags = (
             ("you", "text"),
             ("you_label", "accent_dim"),
             ("jarvis", "text"),
             ("jarvis_label", "muted"),
             ("sys", "muted_dim"),
-        ):
+            ("md_h1", "text_bright"),
+            ("md_h2", "text_bright"),
+            ("md_h3", "text_bright"),
+            ("md_bold", "text_bright"),
+            ("md_italic", "text"),
+            ("md_code_inline", "accent_dim"),
+            ("md_code_block", "text"),
+            ("md_kw", "accent_dim"),
+            ("md_str", "green"),
+            ("md_num", "gold"),
+            ("md_cmt", "muted"),
+            ("md_list", "text"),
+            ("md_list_num", "text"),
+            ("md_quote", "muted"),
+            ("md_rule", "line"),
+            ("md_strike", "muted"),
+            ("md_link", "accent_dim"),
+        )
+        for tag, role in foreground_tags:
             try:
                 widget.tag_configure(tag, foreground=theme[role])
+            except tk.TclError:
+                pass
+        for tag, role in (
+            ("md_code_inline", "panel_alt"),
+            ("md_code_block", "bg"),
+            ("md_kw", "bg"),
+            ("md_str", "bg"),
+            ("md_num", "bg"),
+            ("md_cmt", "bg"),
+        ):
+            try:
+                widget.tag_configure(tag, background=theme[role])
+            except tk.TclError:
+                pass
+        for tag in getattr(widget, "_log_link_tags", []):
+            try:
+                widget.tag_configure(tag, foreground=theme["accent_dim"])
             except tk.TclError:
                 pass
         try:
@@ -677,7 +712,13 @@ def apply_fonts(widget: tk.Misc, family: str = "", scale: float = 1.0) -> None:
         if base_fonts is None:
             base_fonts = {}
             widget._base_tag_fonts = base_fonts
-        for tag in ("you", "jarvis", "sys"):
+        for tag in (
+            "you", "you_label", "jarvis", "jarvis_label", "sys",
+            "md_h1", "md_h2", "md_h3", "md_bold", "md_italic",
+            "md_code_inline", "md_code_block", "md_kw", "md_str",
+            "md_num", "md_cmt", "md_list", "md_list_num", "md_quote",
+            "md_rule", "md_strike", "md_link",
+        ):
             try:
                 spec = base_fonts.get(tag)
                 if spec is None:

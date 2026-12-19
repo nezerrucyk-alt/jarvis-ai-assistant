@@ -5844,10 +5844,17 @@ class JarvisApp:
         self._auto_scroll_enabled: bool = True
         self._log_action_widgets: list[tk.Widget] = []
         self._last_regen_btn: tk.Button | None = None
+        self._scroll_job: str | None = None
+        self._log_code_headers: list[tk.Frame] = []
+        self._log_link_tags: list[str] = []
+        self._log_link_seq = 0
+        self._rendering_chat_log = False
 
         self._build()
+        self.log._log_link_tags = self._log_link_tags
         self._apply_customization()
         self._restore_last_chat()
+        self.root.after(150, self._scroll_log_to_bottom)
         self._animate()
         self.root.after(20, self._drain_ui)
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -6418,6 +6425,30 @@ class JarvisApp:
         self.log.tag_configure("md_num", foreground=GOLD, background=BG, font=(MONO_FONT, 9))
         self.log.tag_configure("md_cmt", foreground=MUTED, background=BG, font=(MONO_FONT, 9, "italic"))
         self.log.tag_configure("md_list", foreground=TEXT, font=(UI_FONT, 10), lmargin1=16, lmargin2=28)
+        self.log.tag_configure(
+            "md_list_num", foreground=TEXT, font=(UI_FONT, 10),
+            lmargin1=16, lmargin2=28,
+        )
+        self.log.tag_configure(
+            "md_h3", foreground=TEXT_BRIGHT, font=(UI_FONT, 10, "bold"),
+            spacing1=4, spacing3=2,
+        )
+        self.log.tag_configure(
+            "md_quote", foreground=MUTED, font=(UI_FONT, 10, "italic"),
+            lmargin1=18, lmargin2=18,
+        )
+        self.log.tag_configure("md_rule", foreground=LINE, font=(UI_FONT, 8))
+        self.log.tag_configure(
+            "md_strike", foreground=MUTED, font=(UI_FONT, 10), overstrike=True,
+        )
+        self.log.tag_configure(
+            "md_link", foreground=CYAN_DIM, font=(UI_FONT, 10), underline=True,
+        )
+        self.log.bind(
+            "<Configure>",
+            lambda _event: self._resize_log_code_headers(),
+            add="+",
+        )
 
         # Wrap scrollbar redraw so we can toggle "scroll to bottom" button.
         _orig_yscroll = self.log.cget("yscrollcommand")
@@ -6772,19 +6803,10 @@ class JarvisApp:
             logging.exception("Не вдалося застосувати тему")
         self.theme = theme
         try:
-            self.log.tag_configure(
-                "md_code_inline", foreground=theme["accent_dim"], background=theme["panel_alt"],
-            )
-            self.log.tag_configure(
-                "md_code_block", foreground=theme["text"], background=theme["bg"],
-            )
-            self.log.tag_configure("md_kw", foreground=theme["accent_dim"], background=theme["bg"])
-            self.log.tag_configure("md_str", foreground=theme["green"], background=theme["bg"])
-            self.log.tag_configure("md_num", foreground=theme["gold"], background=theme["bg"])
-            self.log.tag_configure("md_cmt", foreground=theme["muted"], background=theme["bg"])
-            self.log.tag_configure("md_h1", foreground=theme["text_bright"])
-            self.log.tag_configure("md_h2", foreground=theme["text_bright"])
-            self.log.tag_configure("md_bold", foreground=theme["text_bright"])
+            for tag in getattr(self, "_log_link_tags", []):
+                self.log.tag_configure(
+                    tag, foreground=theme["accent_dim"], underline=True
+                )
         except Exception:
             pass
         try:
@@ -7699,6 +7721,10 @@ class JarvisApp:
             target = max(2, min(6, lines))
             if int(entry.cget("height")) != target:
                 entry.config(height=target)
+            composer = getattr(self, "composer", None)
+            if composer is not None:
+                composer.update_idletasks()
+                composer._fit_height()
         except tk.TclError:
             pass
 
@@ -8412,11 +8438,12 @@ class JarvisApp:
         image: str | None = None,
         title: str | None = None,
         attachments: list[str] | None = None,
+        force_scroll: bool = False,
     ) -> None:
         text = str(text)
         if who in ("you", "jarvis"):
             logging.info("%s: %s", who.upper(), text)
-        self._append_log_widget(who, text, image, attachments)
+        self._append_log_widget(who, text, image, attachments, force_scroll=force_scroll)
         self._remember_message(who, text, image, title, attachments)
         if who == "jarvis" and getattr(self, "gaming_active", False) and self.busy.is_set():
             self._game_hint(text)
@@ -8439,23 +8466,42 @@ class JarvisApp:
             if near:
                 btn.place_forget()
             else:
-                btn.place(relx=0.5, rely=1.0, anchor="s", y=-10)
+                btn.place(relx=1.0, rely=1.0, anchor="se", x=-16, y=-10)
                 btn.lift()
         except tk.TclError:
             pass
 
     def _scroll_log_to_bottom(self) -> None:
+        """Прокручує стрічку вниз після завершення перерахунку вбудованих віджетів."""
+        self._scroll_job = None
         try:
+            self.log.update_idletasks()
+            self.log.see("end")
+            self.log.update_idletasks()
             self.log.see("end")
         except tk.TclError:
+            return
+        self._update_scroll_bottom_btn()
+
+    def _schedule_log_scroll(self) -> None:
+        """Відкладає прокрутку, щоб Tk встиг виміряти Markdown-блоки та кнопки."""
+        try:
+            if self._scroll_job is not None:
+                self.root.after_cancel(self._scroll_job)
+        except tk.TclError:
             pass
-        self._update_scroll_bottom_btn(1.0)
+        try:
+            self._scroll_job = self.root.after(10, self._scroll_log_to_bottom)
+        except tk.TclError:
+            self._scroll_job = None
 
     def _set_generating(self, active: bool) -> None:
         bar = getattr(self, "_generating_bar", None)
         if bar is None:
             return
         try:
+            was_visible = bool(bar.winfo_manager())
+            was_near = self._is_log_near_bottom()
             if active:
                 lbl = getattr(self, "_generating_label", None)
                 if lbl is not None:
@@ -8463,6 +8509,8 @@ class JarvisApp:
                 bar.pack(fill="x", padx=12, pady=(0, 6))
             else:
                 bar.pack_forget()
+            if was_visible != bool(bar.winfo_manager()) and was_near:
+                self._schedule_log_scroll()
         except tk.TclError:
             pass
 
@@ -8476,6 +8524,8 @@ class JarvisApp:
             return
         self._last_error_prompt = retry_payload
         try:
+            was_visible = bool(bar.winfo_manager())
+            was_near = self._is_log_near_bottom()
             lbl = getattr(self, "_error_label", None)
             if lbl is not None:
                 lbl.config(text=str(message or "")[:240])
@@ -8487,6 +8537,8 @@ class JarvisApp:
                 else:
                     btn.pack_forget()
             bar.pack(fill="x", padx=12, pady=(0, 6))
+            if not was_visible and was_near:
+                self._schedule_log_scroll()
         except tk.TclError:
             pass
 
@@ -8494,7 +8546,11 @@ class JarvisApp:
         bar = getattr(self, "_error_bar", None)
         if bar is not None:
             try:
+                was_visible = bool(bar.winfo_manager())
+                was_near = self._is_log_near_bottom()
                 bar.pack_forget()
+                if was_visible and was_near:
+                    self._schedule_log_scroll()
             except tk.TclError:
                 pass
         self._last_error_prompt = None
@@ -8514,17 +8570,49 @@ class JarvisApp:
         except tk.TclError:
             pass
 
+    def _resize_log_code_headers(self) -> None:
+        width = max(240, (self.log.winfo_width() or 600) - 36)
+        for header in list(getattr(self, "_log_code_headers", [])):
+            try:
+                if header.winfo_exists():
+                    header.config(width=width)
+            except tk.TclError:
+                pass
+
+    def _open_log_link(self, url: str) -> str:
+        value = str(url or "").strip()
+        if not value.startswith(("http://", "https://")):
+            return "break"
+        try:
+            import webbrowser
+
+            webbrowser.open(value)
+            self.set_status("Посилання відкрито.", CYAN)
+        except Exception:
+            logging.debug("Не вдалося відкрити посилання", exc_info=True)
+        return "break"
+
     def _insert_code_block(self, code: str, lang: str = "") -> None:
+        width = max(240, (self.log.winfo_width() or 600) - 36)
         header = tk.Frame(
-            self.log, bg=PANEL_ALT, highlightthickness=1, highlightbackground=LINE,
+            self.log, bg=PANEL_ALT, height=26,
+            highlightthickness=1, highlightbackground=LINE,
         )
+        header.pack_propagate(False)
+        header.config(width=width)
+        language = (lang.strip() or "code").upper()
+        aliases = {
+            "PY": "PYTHON", "JS": "JAVASCRIPT", "TS": "TYPESCRIPT",
+            "SH": "SHELL", "BASH": "BASH", "PS1": "POWERSHELL",
+        }
+        language = aliases.get(language, language)
         tk.Label(
-            header, text=(lang.strip() or "code").upper(),
+            header, text=language,
             bg=PANEL_ALT, fg=MUTED, font=(MONO_FONT, 7, "bold"),
             padx=8, pady=2,
         ).pack(side="left")
         copy_btn = tk.Button(
-            header, text=self.tr("chat.copy_code"),
+            header, text=f"⧉  {self.tr('chat.copy_code')}",
             bg=PANEL_ALT, fg=MUTED, activebackground=LINE, activeforeground=TEXT,
             relief="flat", bd=0, font=(UI_FONT, 7), padx=8, pady=2,
             cursor="hand2", highlightthickness=0,
@@ -8536,7 +8624,10 @@ class JarvisApp:
         )
         copy_btn.pack(side="right")
         self._log_action_widgets.append(header)
-        self.log.window_create("end", window=header, padx=10, pady=2)
+        self._log_code_headers.append(header)
+        self.log.window_create(
+            "end", window=header, padx=10, pady=2, stretch=True,
+        )
         self.log.insert("end", "\n", ("md_code_block",))
 
         kw_re = re.compile(
@@ -8571,9 +8662,13 @@ class JarvisApp:
             if pos < len(raw_line):
                 self.log.insert("end", raw_line[pos:], ("md_code_block",))
             self.log.insert("end", "\n", ("md_code_block",))
+        self.root.after_idle(self._resize_log_code_headers)
 
     def _insert_inline_markdown(self, line: str, base_tags: tuple[str, ...]) -> None:
-        pattern = re.compile(r"(`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^*\n]+\*)")
+        pattern = re.compile(
+            r"(`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|"
+            r"\*[^*\n]+\*|_[^_\n]+_|\[[^\]\n]+\]\([^)\s]+\))"
+        )
         pos = 0
         for match in pattern.finditer(line):
             if match.start() > pos:
@@ -8583,22 +8678,57 @@ class JarvisApp:
                 self.log.insert("end", token[1:-1], (*base_tags, "md_code_inline"))
             elif token.startswith("**") and token.endswith("**"):
                 self.log.insert("end", token[2:-2], (*base_tags, "md_bold"))
+            elif token.startswith("__") and token.endswith("__"):
+                self.log.insert("end", token[2:-2], (*base_tags, "md_bold"))
+            elif token.startswith("~~") and token.endswith("~~"):
+                self.log.insert("end", token[2:-2], (*base_tags, "md_strike"))
             elif token.startswith("*") and token.endswith("*"):
                 self.log.insert("end", token[1:-1], (*base_tags, "md_italic"))
+            elif token.startswith("_") and token.endswith("_"):
+                self.log.insert("end", token[1:-1], (*base_tags, "md_italic"))
+            elif token.startswith("["):
+                link = re.fullmatch(r"\[([^\]]+)\]\(([^)\s]+)\)", token)
+                if link:
+                    label, url = link.group(1), link.group(2)
+                    self._log_link_seq += 1
+                    tag = f"md_link_{self._log_link_seq}"
+                    try:
+                        self.log.tag_bind(
+                            tag,
+                            "<Button-1>",
+                            lambda _event, target=url: self._open_log_link(target),
+                        )
+                        self._log_link_tags.append(tag)
+                        self.log.insert(
+                            "end", label, (*base_tags, "md_link", tag)
+                        )
+                    except tk.TclError:
+                        self.log.insert("end", label, (*base_tags, "md_link"))
+                else:
+                    self.log.insert("end", token, base_tags)
             pos = match.end()
         if pos < len(line):
             self.log.insert("end", line[pos:], base_tags)
 
+    def _insert_md_rule(self, base_tags: tuple[str, ...]) -> None:
+        width = max(12, int((self.log.winfo_width() or 600) / 8))
+        self.log.insert("end", "─" * width, (*base_tags, "md_rule"))
+
     def _insert_markdown_text(self, text: str, base_tags: tuple[str, ...]) -> None:
-        fence_re = re.compile(r"```([A-Za-z0-9_+-]*)\n?(.*?)```", re.S)
+        fence_re = re.compile(
+            r"(?s)(?:```([^\n`]*)\n?(.*?)```|~~~([^\n~]*)\n?(.*?)~~~)"
+        )
         pos = 0
         for match in fence_re.finditer(text):
             before = text[pos:match.start()]
             if before:
                 self._insert_markdown_lines(before, base_tags)
-            lang = match.group(1) or ""
-            code = match.group(2).rstrip("\n")
-            self._insert_code_block(code, lang)
+            if self.log.index("end-1c") != "1.0":
+                if self.log.get("end-2c", "end-1c") != "\n":
+                    self.log.insert("end", "\n", base_tags)
+            lang = match.group(1) if match.group(1) is not None else match.group(3)
+            code = match.group(2) if match.group(2) is not None else match.group(4)
+            self._insert_code_block((code or "").rstrip("\n"), lang or "")
             pos = match.end()
         tail = text[pos:]
         if tail:
@@ -8608,15 +8738,25 @@ class JarvisApp:
         lines = chunk.split("\n")
         for idx, line in enumerate(lines):
             stripped = line.lstrip()
-            if stripped.startswith("### "):
-                self._insert_inline_markdown(stripped[4:], (*base_tags, "md_h2"))
-            elif stripped.startswith("## "):
-                self._insert_inline_markdown(stripped[3:], (*base_tags, "md_h2"))
-            elif stripped.startswith("# "):
-                self._insert_inline_markdown(stripped[2:], (*base_tags, "md_h1"))
-            elif re.match(r"^[-*]\s+", stripped):
+            heading = re.match(r"^(#{1,6})\s+(.+?)\s*#*\s*$", stripped)
+            if heading:
+                level = min(3, len(heading.group(1)))
+                tag = ("md_h1", "md_h2", "md_h3")[level - 1]
+                self._insert_inline_markdown(heading.group(2), (*base_tags, tag))
+            elif re.fullmatch(r"\s*(?:---+|\*\*\*+|___+)\s*", line):
+                self._insert_md_rule(base_tags)
+            elif stripped.startswith("> "):
+                self.log.insert("end", "│ ", (*base_tags, "md_quote"))
+                self._insert_inline_markdown(stripped[2:], (*base_tags, "md_quote"))
+            elif re.match(r"^[-*+]\s+", stripped):
                 self.log.insert("end", "• ", (*base_tags, "md_list"))
                 self._insert_inline_markdown(stripped[2:], (*base_tags, "md_list"))
+            elif re.match(r"^\d+\.\s+", stripped):
+                number, rest = stripped.split(".", 1)
+                self.log.insert(
+                    "end", f"{number}. ", (*base_tags, "md_list_num")
+                )
+                self._insert_inline_markdown(rest.lstrip(), (*base_tags, "md_list_num"))
             else:
                 self._insert_inline_markdown(line, base_tags)
             if idx < len(lines) - 1:
@@ -8633,9 +8773,9 @@ class JarvisApp:
                 pass
         bar = tk.Frame(self.log, bg=PANEL)
         copy_btn = tk.Button(
-            bar, text=self.tr("chat.copy"),
+            bar, text=f"⧉  {self.tr('chat.copy')}",
             bg=PANEL, fg=MUTED, activebackground=PANEL_ALT, activeforeground=TEXT,
-            relief="flat", bd=0, font=(UI_FONT, 7), padx=6, pady=1,
+            relief="flat", bd=0, font=(UI_FONT, 8), padx=6, pady=1,
             cursor="hand2", highlightthickness=0,
         )
         copy_btn.config(
@@ -8645,10 +8785,10 @@ class JarvisApp:
         )
         copy_btn.pack(side="left", padx=(0, 4))
         regen_btn = tk.Button(
-            bar, text=f"⟳ {self.tr('chat.regenerate')}",
+            bar, text=f"⟳  {self.tr('chat.regenerate')}",
             command=self._regenerate_last,
             bg=PANEL, fg=MUTED, activebackground=PANEL_ALT, activeforeground=TEXT,
-            relief="flat", bd=0, font=(UI_FONT, 7), padx=6, pady=1,
+            relief="flat", bd=0, font=(UI_FONT, 8), padx=6, pady=1,
             cursor="hand2", highlightthickness=0,
         )
         if self._last_user_prompt:
@@ -8656,7 +8796,7 @@ class JarvisApp:
         self._last_regen_btn = regen_btn
         self._log_action_widgets.append(bar)
         self.log.insert("end", "\n", ("jarvis",))
-        self.log.window_create("end", window=bar, padx=2, pady=1)
+        self.log.window_create("end", window=bar, padx=2, pady=2)
 
     def _regenerate_last(self) -> None:
         if self.busy.is_set() or not self._last_user_prompt:
@@ -8708,8 +8848,9 @@ class JarvisApp:
         image: str | None = None,
         attachments: list[str] | None = None,
         animate: bool = True,
+        force_scroll: bool = False,
     ) -> None:
-        near_bottom = self._is_log_near_bottom()
+        near_bottom = force_scroll or self._is_log_near_bottom()
         prefix = {"you": "ВИ", "jarvis": "J.A.R.V.I.S.", "sys": "·"}.get(who, "·")
         label_tag = {"you": "you_label", "jarvis": "jarvis_label"}.get(who, "sys")
         tag = who if who in ("you", "jarvis", "sys") else "sys"
@@ -8731,7 +8872,10 @@ class JarvisApp:
                 tags = (tag,)
         self.log.config(state="normal")
         self.log.insert("end", prefix, (label_tag,))
-        self.log.insert("end", "   ", (label_tag,))
+        if who == "jarvis":
+            self.log.insert("end", "\n", (label_tag,))
+        else:
+            self.log.insert("end", "   ", (label_tag,))
         if image and self._insert_log_image(str(image)):
             self.log.insert("end", "\n", tags)
         if who == "jarvis":
@@ -8746,12 +8890,13 @@ class JarvisApp:
             self.log.insert("end", f"\n▤ {names}", "sys")
         self.log.insert("end", "\n\n", tags)
         self.log.tag_remove("sel", "1.0", "end")
+        self.log.config(state="disabled")
         if near_bottom:
-            self.log.see("end")
-            self._update_scroll_bottom_btn(1.0)
+            if not self._rendering_chat_log:
+                self._scroll_log_to_bottom()
+            self._schedule_log_scroll()
         else:
             self._update_scroll_bottom_btn()
-        self.log.config(state="disabled")
         if fade_tag:
             self._animate_log_tag(fade_tag, TEXT)
 
@@ -8904,13 +9049,17 @@ class JarvisApp:
         if panel is None:
             return
         try:
+            was_managed = bool(panel.winfo_manager())
+            was_near = self._is_log_near_bottom() if hasattr(self, "log") else False
             is_empty = self._chat_is_empty(self.current_chat or {})
             compact = bool((self.customization.get("layout") or {}).get("compact"))
             if is_empty and not compact:
-                if not panel.winfo_ismapped():
+                if not was_managed:
                     panel.pack(fill="x", padx=4, pady=(0, 6), after=self._hero)
             else:
                 panel.pack_forget()
+            if was_managed != bool(panel.winfo_manager()) and was_near:
+                self._schedule_log_scroll()
         except tk.TclError:
             pass
 
@@ -8978,24 +9127,38 @@ class JarvisApp:
         self._log_images = []
         self._log_action_widgets = []
         self._last_regen_btn = None
+        for tag in self._log_link_tags:
+            try:
+                self.log.tag_delete(tag)
+            except tk.TclError:
+                pass
+        self._log_link_tags.clear()
+        self._log_link_seq = 0
+        self._log_code_headers.clear()
         self.log.config(state="normal")
         self.log.delete("1.0", "end")
         self.log.config(state="disabled")
         self._last_user_prompt = ""
-        for item in (chat.get("messages") or []):
-            if not isinstance(item, dict):
-                continue
-            who = str(item.get("who") or "sys")
-            if who == "you":
-                self._last_user_prompt = str(item.get("text") or "")
-            attachments = item.get("attachments")
-            self._append_log_widget(
-                who,
-                str(item.get("text") or ""),
-                item.get("image"),
-                attachments if isinstance(attachments, list) else None,
-                animate=False,
-            )
+        self._rendering_chat_log = True
+        try:
+            for item in (chat.get("messages") or []):
+                if not isinstance(item, dict):
+                    continue
+                who = str(item.get("who") or "sys")
+                if who == "you":
+                    self._last_user_prompt = str(item.get("text") or "")
+                attachments = item.get("attachments")
+                self._append_log_widget(
+                    who,
+                    str(item.get("text") or ""),
+                    item.get("image"),
+                    attachments if isinstance(attachments, list) else None,
+                    animate=False,
+                    force_scroll=True,
+                )
+        finally:
+            self._rendering_chat_log = False
+        self._schedule_log_scroll()
 
     def _render_history_sidebar(self) -> None:
         container = getattr(self, "history_list", None)
@@ -11458,13 +11621,6 @@ class JarvisApp:
         self._watch_thread = None
         self._watch_stop = None
         self._downloads_snapshot = {}
-        self._last_user_prompt: str = ""
-        self._last_user_attachments: list[dict] = []
-        self._last_user_speak: bool = False
-        self._last_error_prompt: tuple[str, bool, list[dict]] | None = None
-        self._auto_scroll_enabled: bool = True
-        self._log_action_widgets: list[tk.Widget] = []
-        self._last_regen_btn: tk.Button | None = None
 
     def _downloads_watch_loop(self, stop: threading.Event) -> None:
         folder = Path.home() / "Downloads"
