@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -80,6 +81,7 @@ class PcToolsClassificationTests(unittest.TestCase):
                 self.assertTrue(self.tools._catastrophic(command), command)
 
 
+@unittest.skipUnless(sys.platform == "win32", "PowerShell tools are Windows-only")
 class PcToolsPowerShellFlowTests(unittest.TestCase):
     def test_safe_command_runs_without_confirmation(self) -> None:
         tools, calls = _tools(confirm_result=False)
