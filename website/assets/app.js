@@ -35,7 +35,7 @@
   const descMeta = document.querySelector('meta[name="description"]');
   const descUk = descMeta ? descMeta.content : "";
   const descEn =
-    "J.A.R.V.I.S. is a desktop voice AI assistant for Windows, macOS and Linux: chat, voice, plugins, screen vision, translation and 78 models.";
+    "J.A.R.V.I.S. is a desktop voice AI assistant for Windows, macOS and Linux: chat, voice, plugins, screen vision, translation and 114 models (62 free).";
   const I18N = window.SITE_I18N || {};
   const LANG_LIST =
     (window.SITE_LANGS && window.SITE_LANGS.length ? window.SITE_LANGS : [["uk", "Українська"], ["en", "English"]]);
