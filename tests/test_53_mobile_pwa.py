@@ -287,6 +287,11 @@ class MobilePwaAssetsTests(unittest.TestCase):
         self.assertIn("android.skip_update = True", spec)
         # Python 3.14 needs preadv/pwritev, available in Android NDK from API 24.
         self.assertIn("android.minapi = 24", spec)
+        # p4a must install Android-tagged wheels with the target platform tags.
+        self.assertIn("p4a.branch = develop", spec)
+        self.assertIn(
+            "p4a.commit = bb42398b3eb7cf4d8c156b0612d98dd46e76e43b", spec
+        )
 
         publish_block = release.split("  publish:\n", 1)[1].split(
             "\n  publish-intel:\n", 1

@@ -19,6 +19,11 @@ android.accept_sdk_license = True
 # SDK packages and skips Buildozer's SDK update/install step.
 # See https://github.com/kivy/buildozer/issues/2067
 android.skip_update = True
+# Buildozer's default p4a master predates Android platform tags in the pip
+# install step, so Android-tagged wheels like charset-normalizer are rejected.
+# Pin the tested develop commit whose p4a CI builds sdl2 apps (Kivy 2.3.2).
+p4a.branch = develop
+p4a.commit = bb42398b3eb7cf4d8c156b0612d98dd46e76e43b
 android.release_artifact = apk
 [buildozer]
 log_level = 2
