@@ -122,8 +122,29 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      # Buildozer 1.6.0 picks the newest entry from `sdkmanager --list`, which
+      # is currently preview build-tools; packaging turns its id into an
+      # invalid package name, so nothing is installed and `_check_aidl` fails
+      # with "Aidl not found". Preinstall stable SDK packages into Buildozer's
+      # default SDK path and skip Buildozer's own SDK update step.
+      # Upstream issue: https://github.com/kivy/buildozer/issues/2067
+      - name: Preinstall stable Android SDK packages
+        run: |
+          set +o pipefail
+          sdk="$HOME/.buildozer/android/platform/android-sdk"
+          sdkmanager="$sdk/tools/bin/sdkmanager"
+          mkdir -p "$sdk"
+          curl -fsSL -o /tmp/android-commandlinetools.zip \
+            https://dl.google.com/android/repository/commandlinetools-linux-6514223_latest.zip
+          unzip -q /tmp/android-commandlinetools.zip -d "$sdk"
+          yes | "$sdkmanager" --sdk_root="$sdk" --licenses > /dev/null
+          yes | "$sdkmanager" --sdk_root="$sdk" \
+            "platform-tools" "platforms;android-35" "build-tools;35.0.1" > /dev/null
+          test -x "$sdk/build-tools/35.0.1/aidl"
+          test -x "$sdk/platform-tools/adb"
+          test -d "$sdk/platforms/android-35"
       - name: Install Buildozer
-        run: python -m pip install --upgrade buildozer "Cython==0.29.36"
+        run: python -m pip install "buildozer==1.6.0" "Cython==0.29.36"
       - name: Build APK
         working-directory: android
         run: buildozer --verbose android debug
@@ -147,10 +168,20 @@ jobs:
     needs: [desktop]
     runs-on: ubuntu-latest
     steps:
+      # Download only the required desktop matrix. Optional Intel/Android
+      # artifacts must never leak into the main release by timing luck.
       - uses: actions/download-artifact@v4
         with:
+          name: desktop-windows
           path: release
-          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-macos
+          path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-linux
+          path: release
       - name: Generate SHA256SUMS.txt
         run: |
           cd release
@@ -164,3 +195,40 @@ jobs:
         uses: actions/attest-build-provenance@v4
         with:
           subject-path: release/*
+
+  publish-intel:
+    name: Attach Intel macOS build (optional)
+    # The main publish job is gated only by the required desktop matrix. This
+    # follow-up waits for the optional Intel build and attaches its archive
+    # only when both the main release and the Intel build succeeded.
+    needs: [publish, desktop-intel]
+    if: always() && startsWith(github.ref, 'refs/tags/') && needs.publish.result == 'success' && needs.desktop-intel.result == 'success'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-macos-intel
+          path: release-intel
+      - name: Attach Intel macOS archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          archive="release-intel/JARVIS-macOS-Intel.zip"
+          test -f "$archive"
+          gh release download "$TAG" --pattern SHA256SUMS.txt --dir release-intel
+          (
+            cd release-intel
+            if ! grep -Fq "  JARVIS-macOS-Intel.zip" SHA256SUMS.txt; then
+              sha256sum JARVIS-macOS-Intel.zip >> SHA256SUMS.txt
+              LC_ALL=C sort -k2 SHA256SUMS.txt -o SHA256SUMS.txt
+            fi
+          )
+          gh release upload "$TAG" "$archive" release-intel/SHA256SUMS.txt --clobber
+      - name: Attest Intel macOS build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: release-intel/JARVIS-macOS-Intel.zip

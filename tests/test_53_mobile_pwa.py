@@ -276,11 +276,43 @@ class MobilePwaAssetsTests(unittest.TestCase):
         self.assertIn("timeout-minutes: 75", android_block)
         self.assertIn("buildozer --verbose android debug", android_block)
         self.assertIn("release/JARVIS-Android.apk", android_block)
+        # Buildozer 1.6.0 picks an invalid preview build-tools id, so CI
+        # preinstalls stable SDK packages and skips Buildozer's SDK update.
+        self.assertIn('buildozer==1.6.0', android_block)
+        self.assertIn("build-tools;35.0.1", android_block)
+        self.assertIn("platforms;android-35", android_block)
+        self.assertIn("platform-tools", android_block)
+        self.assertIn("--licenses", android_block)
+        self.assertIn(
+            "android.skip_update = True",
+            read_text(ROOT / "android" / "buildozer.spec"),
+        )
 
-        publish_block = release.split("  publish:\n", 1)[1]
+        publish_block = release.split("  publish:\n", 1)[1].split(
+            "\n  publish-intel:\n", 1
+        )[0]
         self.assertIn("needs: [desktop]", publish_block)
-        self.assertNotIn("android", publish_block.split("runs-on:", 1)[0])
+        pre_runs_on = publish_block.split("runs-on:", 1)[0]
+        self.assertNotIn("android", pre_runs_on)
+        self.assertNotIn("desktop-intel", pre_runs_on)
         self.assertIn("needs.desktop.result == 'success'", publish_block)
+        # The main release downloads only the required desktop artifacts.
+        for artifact in ("desktop-windows", "desktop-macos", "desktop-linux"):
+            self.assertIn(f"name: {artifact}", publish_block)
+        self.assertNotIn("desktop-macos-intel", publish_block)
+
+    def test_optional_intel_artifact_is_attached_after_release(self) -> None:
+        release = read_text(RELEASE_WORKFLOW)
+        intel_block = release.split("  publish-intel:\n", 1)[1]
+        self.assertIn("needs: [publish, desktop-intel]", intel_block)
+        self.assertIn("needs.publish.result == 'success'", intel_block)
+        self.assertIn("needs.desktop-intel.result == 'success'", intel_block)
+        self.assertIn("continue-on-error: true", intel_block)
+        self.assertIn("name: desktop-macos-intel", intel_block)
+        self.assertIn("JARVIS-macOS-Intel.zip", intel_block)
+        self.assertIn("SHA256SUMS.txt", intel_block)
+        self.assertIn("gh release upload", intel_block)
+        self.assertIn("actions/attest-build-provenance@", intel_block)
 
 
 if __name__ == "__main__":
