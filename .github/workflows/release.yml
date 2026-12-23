@@ -222,7 +222,7 @@ jobs:
           gh release download "$TAG" --pattern SHA256SUMS.txt --dir release-intel
           (
             cd release-intel
-            if ! grep -Fq "  JARVIS-macOS-Intel.zip" SHA256SUMS.txt; then
+            if ! grep -Fq "JARVIS-macOS-Intel.zip" SHA256SUMS.txt; then
               sha256sum JARVIS-macOS-Intel.zip >> SHA256SUMS.txt
               LC_ALL=C sort -k2 SHA256SUMS.txt -o SHA256SUMS.txt
             fi

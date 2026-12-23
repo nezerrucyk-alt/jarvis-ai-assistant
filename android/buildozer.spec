@@ -10,7 +10,9 @@ orientation = portrait
 fullscreen = 0
 android.permissions = INTERNET
 android.api = 35
-android.minapi = 23
+# Python 3.14 in python-for-android uses preadv/pwritev, which Android NDK
+# provides only from API 24 / Android 7.0 (also Buildozer 1.6.0's default).
+android.minapi = 24
 android.archs = arm64-v8a, armeabi-v7a
 android.accept_sdk_license = True
 # Buildozer 1.6.0 picks invalid preview build-tools ids; CI preinstalls stable

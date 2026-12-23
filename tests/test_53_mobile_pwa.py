@@ -283,10 +283,10 @@ class MobilePwaAssetsTests(unittest.TestCase):
         self.assertIn("platforms;android-35", android_block)
         self.assertIn("platform-tools", android_block)
         self.assertIn("--licenses", android_block)
-        self.assertIn(
-            "android.skip_update = True",
-            read_text(ROOT / "android" / "buildozer.spec"),
-        )
+        spec = read_text(ROOT / "android" / "buildozer.spec")
+        self.assertIn("android.skip_update = True", spec)
+        # Python 3.14 needs preadv/pwritev, available in Android NDK from API 24.
+        self.assertIn("android.minapi = 24", spec)
 
         publish_block = release.split("  publish:\n", 1)[1].split(
             "\n  publish-intel:\n", 1
