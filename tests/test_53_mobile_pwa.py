@@ -283,6 +283,9 @@ class MobilePwaAssetsTests(unittest.TestCase):
         self.assertIn("platforms;android-35", android_block)
         self.assertIn("platform-tools", android_block)
         self.assertIn("--licenses", android_block)
+        # p4a's Android Gradle plugin needs Java 17, not the runner's Java 11.
+        self.assertIn("JAVA_HOME_17_X64", android_block)
+        self.assertIn('echo "JAVA_HOME=$java17" >> "$GITHUB_ENV"', android_block)
         spec = read_text(ROOT / "android" / "buildozer.spec")
         self.assertIn("android.skip_update = True", spec)
         # Python 3.14 needs preadv/pwritev, available in Android NDK from API 24.
