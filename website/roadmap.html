@@ -76,7 +76,7 @@
       </nav>
       <div class="docs-sidebar-note">
         <span class="mono">v2.8.1</span>
-        <p data-en="Updated 19.12.2026. Items move only when code, tests and a build exist.">Оновлено 19.12.2026. Пункти рухаються лише коли є код, тести й збірка.</p>
+        <p data-en="Updated 24.12.2026. Items move only when code, tests and a build exist.">Оновлено 24.12.2026. Пункти рухаються лише коли є код, тести й збірка.</p>
         <a href="https://github.com/__GITHUB_REPOSITORY__/issues" target="_blank" rel="noopener" data-en="Discuss on GitHub">Обговорити на GitHub</a>
       </div>
     </aside>
@@ -239,12 +239,12 @@
             </div>
             <article class="roadmap-card progress">
               <h3 data-en="Intel macOS build">Збірка для Intel macOS</h3>
-              <p data-en="The optional macos-15-intel job succeeded in the v2.8.1 run, but the release was published without JARVIS-macOS-Intel.zip because publish downloads only the required desktop matrix. Wiring the Intel artifact into the release is the next step.">Необов'язковий джоб macos-15-intel успішно пройшов у запуску v2.8.1, але реліз опубліковано без JARVIS-macOS-Intel.zip, бо publish завантажує лише обов'язкову матрицю desktop. Наступний крок — додати Intel-артефакт до релізу.</p>
+              <p data-en="The optional desktop-intel job succeeded in the v2.8.1 run, but publish finished before its artifact existed. The workflow now has a separate optional publish-intel follow-up that attaches JARVIS-macOS-Intel.zip, updates SHA256SUMS.txt and adds build provenance after publish, without blocking the main release. It only runs for tags, so the v2.8.1 release still has no Intel zip.">Необов'язковий джоб desktop-intel успішно пройшов у запуску v2.8.1, але publish завершився раніше, ніж з'явився його артефакт. Тепер у workflow є окремий необов'язковий follow-up publish-intel, який після publish долучає JARVIS-macOS-Intel.zip, оновлює SHA256SUMS.txt і додає build provenance, не блокуючи основний реліз. Він запускається лише для тегів, тому в релізі v2.8.1 Intel zip досі немає.</p>
               <span class="roadmap-tag" data-en="in progress">у роботі</span>
             </article>
             <article class="roadmap-card progress">
               <h3 data-en="Android CI repair">Ремонт Android CI</h3>
-              <p data-en="The experimental Android job in the v2.8.1 run failed after 1m 11s with exit code 1, so the release has no APK. Buildozer dependencies are still being stabilised; the mobile PWA at /mobile/ is the working Android and iPhone option.">Експериментальний Android-джоб у запуску v2.8.1 впав через 1 хв 11 с із кодом виходу 1, тож APK у релізі немає. Залежності Buildozer досі стабілізуються; робочий варіант для Android та iPhone — мобільний PWA за адресою /mobile/.</p>
+              <p data-en="The experimental Android job now builds JARVIS-Android.apk in CI (verified 24.12.2026, run 51640288930) with Buildozer 1.6.0, pinned python-for-android develop, Android API 24+, stable SDK 35 / build-tools 35.0.1 and Java 17. The APK is only a workflow artifact (android), not a release asset; the v2.8.1 release has no APK. The mobile PWA at /mobile/ remains the working Android and iPhone option.">Експериментальний Android-джоб тепер збирає JARVIS-Android.apk у CI (перевірено 24.12.2026, run 51640288930) через Buildozer 1.6.0, зафіксований python-for-android develop, Android API 24+, стабільні SDK 35 / build-tools 35.0.1 і Java 17. APK є лише артефактом запуску (android), не ассетом релізу; у релізі v2.8.1 APK немає. Робочий варіант для Android та iPhone — мобільний PWA за адресою /mobile/.</p>
               <span class="roadmap-tag" data-en="in progress">у роботі</span>
             </article>
           </div>
