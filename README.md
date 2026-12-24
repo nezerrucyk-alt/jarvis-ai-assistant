@@ -11,12 +11,12 @@
 [Відкрити сторінку Jarvis](https://nezerrucyk-alt.github.io/jarvis-ai-assistant/) або одразу [мобільний Jarvis](https://nezerrucyk-alt.github.io/jarvis-ai-assistant/mobile/):
 
 - Windows — JARVIS-Windows.exe
-- macOS — JARVIS-macOS.zip
+- macOS — JARVIS-macOS.zip (Apple Silicon); JARVIS-macOS-Intel.zip для Intel Mac додається необов'язковим follow-up джобом `publish-intel` після успішного `desktop-intel` (у релізі v2.8.1 його немає)
 - Linux — JARVIS-Linux.tar.gz
 - Android та iPhone — PWA-застосунок Jarvis Mobile (встановлюється з браузера)
-- Android APK — експериментальний артефакт `Build Android APK (experimental)` у GitHub Actions
+- Android APK — експериментальний артефакт `Build Android APK (experimental)` у GitHub Actions (артефакт запуску, не ассет релізу; у v2.8.1 APK немає)
 
-Сторінка завантаження й мобільний застосунок працюють на GitHub Pages. Настільні програми збираються на цільовій ОС, Android APK — через Buildozer/Kivy в необов'язковому job. PyInstaller не є крос-компілятором: збірки Windows, macOS і Linux виконуються окремо на відповідних раннерах GitHub Actions.
+Сторінка завантаження й мобільний застосунок працюють на GitHub Pages. Настільні програми збираються на цільовій ОС, Android APK — через Buildozer/Kivy в необов'язковому job, який не блокує реліз. PyInstaller не є крос-компілятором: збірки Windows, macOS і Linux виконуються окремо на відповідних раннерах GitHub Actions.
 
 ## Мобільний застосунок (Android та iPhone)
 
@@ -40,6 +40,6 @@ Jarvis Mobile — PWA на GitHub Pages: https://nezerrucyk-alt.github.io/jarvis
 
 Потрібен Python 3.11 або новіший. Встановіть залежності з requirements.txt, потім запустіть jarvis.py.
 
-Android-застосунок збирається через Buildozer у Linux/macOS або WSL. Початкове налаштування завантажує Android SDK/NDK і може потребувати кількох хвилин.
+Android-застосунок збирається через Buildozer 1.6.0 у Linux/macOS або WSL; CI попередньо встановлює стабільні пакети Android SDK (platforms;android-35, build-tools;35.0.1), фіксує `android.minapi = 24` (Android 7.0+) і коміт python-for-android develop `bb42398` (Kivy 2.3.2, Python 3.14) та використовує Java 17 для Gradle. `android.minapi = 24` потрібен, бо Python 3.14 у python-for-android потребує API 24. Початкове налаштування завантажує Android SDK/NDK і може потребувати кількох хвилин. У CI run `51640288930` (24.12.2026) job `Build Android APK (experimental)` успішно зібрав `JARVIS-Android.apk` як артефакт запуску `android` (не ассет релізу; у v2.8.1 APK немає); встановлення на реальному пристрої не тестовано.
 
 Збірка macOS не має підпису Apple, а Android APK для релізу збирається у debug-режимі. Для Play Store потрібна окрема підписана AAB-збірка.

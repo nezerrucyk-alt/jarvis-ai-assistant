@@ -1,6 +1,6 @@
 # J.A.R.V.I.S. — що змінилося (версія 2.8.1)
 
-Оновлено: 19.12.2026
+Оновлено: 24.12.2026 (реліз 2.8.1 від 19.12.2026 + CI follow-up)
 
 ## Головне в цьому білді — 2.8.1
 
@@ -19,7 +19,7 @@
 - Заголовок вікна показує версію: `J.A.R.V.I.S. 2.8.1 · Command Deck`.
 - Мобільний застосунок Jarvis Mobile: PWA на GitHub Pages (`/mobile/`) для Android та iPhone без App Store, Google Play чи бекенда. Встановлення з Chrome («Встановити застосунок») і Safari («На екран “Домівки”»), 7 OpenAI-сумісних провайдерів, ключі й історія лише в `localStorage`, режими «Розмова» / «Кодер» / «ДЗ», офлайн-оболонка через service worker, markdown без `innerHTML`, зупинка генерації, retry та інструкції для обох платформ.
 - На головній сторінці сайту додано банер «Jarvis у твоєму телефоні» з посиланням на PWA, перекладений усіма 18 мовами (`website/assets/i18n.js`); оновлено `website/docs.html` і `README.md`.
-- Експериментальний Android APK: `android/buildozer.spec` оновлено до 2.8.1, job `Build Android APK (experimental)` отримав `timeout-minutes: 75`, повніші залежності збірки й лишається необов'язковим (`continue-on-error`, не блокує `publish`). У run `50462011940` цей job упав за 1m 11s (exit 1), тому APK у релізі v2.8.1 немає.
+- Експериментальний Android APK: `android/buildozer.spec` оновлено до 2.8.1, job `Build Android APK (experimental)` отримав `timeout-minutes: 75`, повніші залежності збірки й лишається необов'язковим (`continue-on-error`, не блокує `publish`). У run `50462011940` цей job упав за 1m 11s (exit 1), тому APK у релізі v2.8.1 немає. Виправлено в CI follow-up 24.12.2026 (див. розділ «CI follow-up»).
 - Проміжний прогін після PWA-тестів: **312 OK** (додано `tests/test_53_mobile_pwa.py` — 10 тестів); локальний Playwright-смоук PWA `build/test_mobile_pwa.py` — усі перевірки пройдено; фінальний прогін із `test_54_redesign_ui.py` — **321 OK**.
 - Реліз v2.8.1 опубліковано 19.12.2026 (run `50462011940`): `desktop` + `publish` success, необов'язковий Intel-джоб success без ассета в релізі, Android failed; сайт задеплоєно з `19733d9` (run `50463090328`). Деталі — у розділі «Публікація 2.8.1».
 
@@ -137,7 +137,7 @@
 2. Перевірити офлайн-режим на реальній Ollama; за бажанням підключити whisper.cpp/Piper.
 3. Перевірити marketplace (встановлення/видалення, SHA256 mismatch) і автоматизації (once/daily/weekly/every).
 4. Розібрати 10 Dependabot PR і оновити залежності, якщо CI зелений.
-5. Home Assistant URL/токен, ротація ключа Ashna, Android CI, Intel macOS і комерційний підпис.
+5. Home Assistant URL/токен, ротація ключа Ashna, комерційний підпис, перевірка `publish-intel` на наступному тезі та встановлення Android APK на реальному пристрої (Android CI і прив'язку Intel zip виправлено в CI follow-up 24.12.2026).
 
 ## Публікація
 - Сайт: https://nezerrucyk-alt.github.io/jarvis-ai-assistant/
@@ -159,3 +159,13 @@
 - `SHA256SUMS.txt` — 337 Б, SHA256 `b62a2e9b164295b2063389fc4a23cb1267808456876b335bf2567f5fd2df690f`.
 - Intel macOS zip і Android APK у релізі відсутні.
 - Сайт: https://nezerrucyk-alt.github.io/jarvis-ai-assistant/ (деплой з `19733d9`, run `50463090328` → success), PWA: https://nezerrucyk-alt.github.io/jarvis-ai-assistant/mobile/.
+
+## CI follow-up (24.12.2026)
+
+- `release.yml`: `publish` (`needs: [desktop]`, тег-only, `needs.desktop.result == 'success'`) тепер явно завантажує лише обов'язкові `desktop-windows`, `desktop-macos`, `desktop-linux` — необов'язкові Intel/Android не впливають на таймінг основного релізу.
+- Додано необов'язковий `publish-intel` (`needs: [publish, desktop-intel]`, тег-only, `continue-on-error: true`): після успішного `publish` і `desktop-intel` завантажує `desktop-macos-intel`, долучає `JARVIS-macOS-Intel.zip` до `SHA256SUMS.txt` (ідемпотентно) і заливає обидва файли в реліз (`--clobber`) з build provenance. Для тегу ще не запускався; у v2.8.1 Intel zip досі немає.
+- Android CI: Buildozer 1.6.0 + Cython 0.29.36; попереднє встановлення стабільних `platform-tools`, `platforms;android-35`, `build-tools;35.0.1` (обхід buildozer#2067 з preview build-tools); `android.skip_update = True`; `android.minapi = 24` (Python 3.14 потребує `preadv`/`pwritev` з API 24); зафіксований коміт python-for-android develop `bb42398b3eb7cf4d8c156b0612d98dd46e76e43b` (Kivy 2.3.2, Python 3.14; виправляє встановлення Android-коліс на кшталт `charset-normalizer` через `--platform`); Java 17 для Android Gradle plugin. Job лишається необов'язковим (`continue-on-error`, не блокує `publish`).
+- Перевірка: run `51640288930` (workflow_dispatch, гілка `ci/verify-android-intel`, коміт `4a6440d`) — `Build Android APK (experimental)` **success** (22m50s); `Build APK` success (18:06:11→18:28:04Z); `BUILD SUCCESSFUL in 42s`; APK `jarvis-2.8.1-arm64-v8a_armeabi-v7a-debug.apk` → `release/JARVIS-Android.apk`. Артефакт запуску `android`: 41 157 145 Б, digest `sha256:47dc4801c4d20fc0a1d9bc22a1c0fc57ecfb0dcaf12fbb8e2ab99615321f2326`, містить `JARVIS-Android.apk` (41 326 701 Б, SHA256 `752e921d79a4b64c888d30ac0757e69d1b65a7272046f4d2d9fe7e97ec7ba894`; `arm64-v8a` + `armeabi-v7a`, `AndroidManifest.xml`, `classes.dex`, `libpython3.14.so`). Це артефакт запуску, не ассет релізу; у v2.8.1 APK немає, встановлення на пристрої не тестовано.
+- Той самий run: `desktop` windows/ubuntu success, `macos-latest` скасовано планувальником GitHub після 15 хв у черзі (у `51348882006` macOS success), `desktop-intel` success (артефакт `desktop-macos-intel` 82 840 371 Б), `publish` і `publish-intel` skipped (ref не тег). Попередні перевірні запуски: `51343008077` (Aidl/SDK), `51348882006` (API 23 `preadv`/`pwritev`), `51352672009` (Gradle/Java 11) — усі Android failed і виправлені наступними комітами.
+- Тести на `origin/main` + CI-фікси: **322 OK** (`tests.test_53_mobile_pwa` — 11 тестів).
+- Документація й сайт: оновлено `README.md`, `JARVIS_STATE.md`, `CHANGES_SUMMARY.md`, `website/roadmap.html` (дата 24.12.2026, картки Intel/Android), `website/docs.html` (Buildozer/Java 17/API 24, APK — артефакт запуску, у v2.8.1 APK немає) та `website/sitemap.xml`; live-сайт перевірено після деплою (див. фінальний звіт).

@@ -1,12 +1,14 @@
 # J.A.R.V.I.S. — стан проєкту та точка відновлення
 
-Оновлено: 2026-12-19 (2.8.1: редизайн 3.0 фази 1–7, режим ДЗ,
-мобільний PWA для Android та iPhone на GitHub Pages, 321 тест OK;
+Оновлено: 2026-12-24 (2.8.1 + follow-up CI: Intel macOS `publish-intel`,
+Android APK збирається в CI як артефакт запуску, 322 тести OK на `origin/main`;
 v2.8.1 опубліковано, сайт оновлено й задеплоєно).
-Поточна гілка: `main`; останній релізний коміт: `a86f5ba` (тег `v2.8.1`); сайт задеплоєно з `19733d9`.
+Поточна гілка: `main`; останній релізний коміт: `a86f5ba` (тег `v2.8.1`);
+сайт оновлено 24.12.2026 (деплой через `pages.yml`).
 
 Версія в коді: **2.8.1** (`APP_VERSION`, `modules.__version__`).
 Публічний реліз: **v2.8.1** (19.12.2026), https://github.com/nezerrucyk-alt/jarvis-ai-assistant/releases/tag/v2.8.1 — без Intel macOS zip і без Android APK.
+CI follow-up (24.12.2026): Android APK `JARVIS-Android.apk` збирається в workflow як артефакт запуску `android`; Intel zip додається необов'язковим `publish-intel` лише для тегів.
 Мобільний PWA: `https://nezerrucyk-alt.github.io/jarvis-ai-assistant/mobile/`
 (деплоїться разом із сайтом через `pages.yml`).
 
@@ -437,6 +439,9 @@ sitemap/app.js — 200, плейсхолдери замінені, скрінш�
   «ДЗ», PWA `/mobile/`, нові хеші/розміри/лінки; плейсхолдери
   `__GITHUB_REPOSITORY__` / `__SITE_URL__` замінені; деталі — у розділі
   «Актуальний білд і реліз».
+- Live-сайт після оновлення 24.12.2026: roadmap «Оновлено 24.12.2026»,
+  картки Intel/Android описують `publish-intel` і збірку APK у CI;
+  `verify_live.py` — усі перевірки PASS (див. фінальний звіт).
 
 ## Стан CI
 
@@ -444,6 +449,43 @@ sitemap/app.js — 200, плейсхолдери замінені, скрінш�
   `desktop` (Windows/macOS/Linux) success, `publish` success (23 с);
   `Build desktop (macOS Intel, optional)` success, але артефакт не додано в
   реліз; `Build Android APK (experimental)` failed (1m 11s, exit 1).
+- Follow-up CI (24.12.2026, `ci/verify-android-intel` → `main`):
+  - `publish` має `needs: [desktop]`, умову
+    `if: always() && startsWith(github.ref, 'refs/tags/') && needs.desktop.result == 'success'`
+    і явно завантажує лише `desktop-windows`, `desktop-macos`, `desktop-linux`;
+    необов'язкові Intel/Android не потрапляють в основний реліз через таймінг.
+  - Додано необов'язковий `publish-intel` (`needs: [publish, desktop-intel]`,
+    `if: always() && startsWith(github.ref, 'refs/tags/') && needs.publish.result == 'success' && needs.desktop-intel.result == 'success'`,
+    `continue-on-error: true`): завантажує `desktop-macos-intel`, додає
+    `JARVIS-macOS-Intel.zip` до `SHA256SUMS.txt` (ідемпотентно, `LC_ALL=C sort -k2`),
+    заливає zip і `SHA256SUMS.txt` через `gh release upload --clobber` (нотатки
+    релізу зберігаються) та створює build provenance. Для тегу ще не запускався;
+    у v2.8.1 Intel zip немає.
+  - Android: `android/buildozer.spec` — `android.minapi = 24` (Python 3.14
+    потребує `preadv`/`pwritev`, NDK/bionic дає їх з API 24),
+    `p4a.branch = develop`, `p4a.commit = bb42398b3eb7cf4d8c156b0612d98dd46e76e43b`
+    (p4a master 2026.05.09 не передає `--platform` у pip і відкидає Android-колеса
+    на кшталт `charset-normalizer`; у develop це виправлено), `android.skip_update = True`.
+    Workflow: Buildozer 1.6.0 + Cython 0.29.36, попереднє встановлення
+    `platform-tools`, `platforms;android-35`, `build-tools;35.0.1` (обхід
+    buildozer#2067), `JAVA_HOME_17_X64` → Java 17 для Android Gradle plugin,
+    `timeout-minutes: 75`, `continue-on-error: true`.
+  - Перевірні запуски: `51343008077` — Android failed (Aidl/SDK);
+    `51348882006` — Android failed (`preadv`/`pwritev` на API 23);
+    `51352672009` — компіляція пройшла, але Gradle failed (Java 11);
+    `51640288930` (24.12.2026) — job `Build Android APK (experimental)`
+    **success** (22m50s), step `Build APK` success (18:06:11→18:28:04Z),
+    artifact `android` (41 157 145 Б, digest
+    `sha256:47dc4801c4d20fc0a1d9bc22a1c0fc57ecfb0dcaf12fbb8e2ab99615321f2326`)
+    містить `JARVIS-Android.apk` (41 326 701 Б, SHA256
+    `752e921d79a4b64c888d30ac0757e69d1b65a7272046f4d2d9fe7e97ec7ba894`;
+    `arm64-v8a` + `armeabi-v7a`, AndroidManifest.xml, classes.dex, libpython3.14.so).
+    APK — лише артефакт запуску, не ассет релізу; у v2.8.1 його немає.
+    `desktop` windows/ubuntu success, `macos-latest` скасовано GitHub-планувальником
+    після 15 хв у черзі (це не зміна workflow; у `51348882006` macOS success),
+    `desktop-intel` success (artifact 82 840 371 Б), `publish` і `publish-intel`
+    skipped (ref не тег).
+  - Тести на `origin/main` + CI-фікси: **322 тести OK** (`tests.test_53_mobile_pwa` — 11 тестів).
 - `Publish download site` для `19733d9`: run `50463090328` — job `deploy` success.
 - `Cross-platform release` для `c7f04bb` (тег `v2.2.0`): job
   `Publish GitHub release` — **success**, Windows/macOS/Linux зібрано,
@@ -482,8 +524,8 @@ sitemap/app.js — 200, плейсхолдери замінені, скрінш�
    до переходу збірок на Python 3.12.
 10. Home Assistant URL/токен — досі не налаштовано.
 11. Відкликати/перегенерувати ключ Ashna, який був показаний у чаті.
-12. Android APK CI — експериментальний, зеленої збірки немає (у run `50462011940` job `Build Android APK (experimental)` failed за 1m 11s, exit 1); основний Android-шлях — PWA.
-13. Intel macOS — job `macos-15-intel` у run `50462011940` успішний, але `JARVIS-macOS-Intel.zip` не потрапив у реліз, бо `publish` завантажує лише обов'язкову матрицю `desktop`; треба додати Intel-артефакт у `publish`.
+12. ~~Android APK CI — ремонт~~ — зроблено 24.12.2026: `Build Android APK (experimental)` у run `51640288930` success, `JARVIS-Android.apk` є артефактом запуску `android` (не ассетом релізу; у v2.8.1 APK немає). Основний Android-шлях — PWA `/mobile/`; встановлення й запуск APK на реальному пристрої не тестовано.
+13. Intel macOS — `publish-intel` додано у workflow (тег-only, після `publish` + `desktop-intel`), але для тегу ще не запускався; `v2.8.1` без Intel zip. Перевірити долучення `JARVIS-macOS-Intel.zip` і `SHA256SUMS.txt` на наступному тезі.
 14. Комерційний підпис — немає; заявка SignPath не подана.
 15. ~~Зібрати Windows exe для 2.8.1, прогнати CI-реліз, оновити хеші,
     розміри й кнопки завантаження на сайті~~ — зроблено 19.12.2026 (`v2.8.1`, сайт `19733d9`).
@@ -516,19 +558,27 @@ sitemap/app.js — 200, плейсхолдери замінені, скрінш�
   через Safari → «Поділитися» → «На екран “Домівки”». Android: Chrome →
   «Встановити застосунок». `pages.yml` деплоїть PWA разом із сайтом на push
   у `main` (шлях `/jarvis-ai-assistant/mobile/`).
-- `android/buildozer.spec` версія 2.8.1; APK job у `release.yml` має
+- `android/buildozer.spec` версія 2.8.1: `android.minapi = 24` (Python 3.14 у p4a
+  потребує `preadv`/`pwritev` з API 24), `p4a.branch = develop` і
+  `p4a.commit = bb42398b3eb7cf4d8c156b0612d98dd46e76e43b` (p4a master 2026.05.09
+  не передає `--platform` у pip і відкидає Android-колеса; у develop виправлено),
+  `android.skip_update = True`. APK job у `release.yml` має
   `continue-on-error: true` і `timeout-minutes: 75`, не входить у `needs`
-  для `publish` і не блокує реліз.
+  для `publish` і не блокує реліз; APK лише артефакт запуску `android`.
 - `website/downloads/JARVIS.exe` ігнорується git.
 - macOS/Linux: чат, голос, плагіни, vision, переклад, Home Assistant;
   повне керування ПК, глобальні гарячі клавіші, ґеймерський оверлей і
   Roblox Studio — лише Windows.
-- `release.yml`: `publish` має `needs: [desktop]` і умову
-  `if: always() && needs.desktop.result == 'success'`; Android та Intel macOS
-  не блокують реліз. Intel-джоб тепер на `macos-15-intel` (старий `macos-13`
-  більше не доступний). Для атестацій потрібен дозвіл `attestations: write`.
-  Артефакт Intel-джоба не потрапляє в реліз, бо `publish` завантажує лише
-  обов'язкову матрицю `desktop`; треба окремо додати його до `publish`.
+- `release.yml`: `publish` має `needs: [desktop]`, умову
+  `if: always() && needs.desktop.result == 'success'` і завантажує лише
+  `desktop-windows`, `desktop-macos`, `desktop-linux`. Intel-джоб на
+  `macos-15-intel`; `publish-intel` (`needs: [publish, desktop-intel]`,
+  `continue-on-error: true`, тег-only) долучає Intel zip, оновлює
+  `SHA256SUMS.txt` і додає provenance, не блокуючи реліз. Для атестацій
+  потрібен дозвіл `attestations: write`. У v2.8.1 Intel zip і APK відсутні.
+- GitHub-hosted `ubuntu-22.04` має `JAVA_HOME` за замовчуванням Java 11, тому
+  Android job виставляє `JAVA_HOME_17_X64` для Gradle; `macos-latest` інколи
+  скасовується планувальником GitHub після 15 хв у черзі (інфраструктура, не workflow).
 - Windows-ассет релізу називається `JARVIS-Windows.exe`; автооновлення
   приймає і його, і `JARVIS.exe` (другий має пріоритет).
 - `requirements.txt`: `pycaw`/`comtypes` лише для Windows.
