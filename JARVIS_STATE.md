@@ -4,7 +4,7 @@
 Android APK збирається в CI як артефакт запуску, 322 тести OK на `origin/main`;
 v2.8.1 опубліковано, сайт оновлено й задеплоєно).
 Поточна гілка: `main`; останній релізний коміт: `a86f5ba` (тег `v2.8.1`);
-сайт оновлено 24.12.2026 (деплой через `pages.yml`).
+сайт оновлено 24.12.2026 (`fb47670`, деплой `pages.yml` — run `51644938598`).
 
 Версія в коді: **2.8.1** (`APP_VERSION`, `modules.__version__`).
 Публічний реліз: **v2.8.1** (19.12.2026), https://github.com/nezerrucyk-alt/jarvis-ai-assistant/releases/tag/v2.8.1 — без Intel macOS zip і без Android APK.
@@ -439,9 +439,10 @@ sitemap/app.js — 200, плейсхолдери замінені, скрінш�
   «ДЗ», PWA `/mobile/`, нові хеші/розміри/лінки; плейсхолдери
   `__GITHUB_REPOSITORY__` / `__SITE_URL__` замінені; деталі — у розділі
   «Актуальний білд і реліз».
-- Live-сайт після оновлення 24.12.2026: roadmap «Оновлено 24.12.2026»,
-  картки Intel/Android описують `publish-intel` і збірку APK у CI;
-  `verify_live.py` — усі перевірки PASS (див. фінальний звіт).
+- Live-сайт після оновлення 24.12.2026 (`fb47670`, Pages run `51644938598` →
+  job `deploy` success): roadmap «Оновлено 24.12.2026», картки Intel/Android
+  описують `publish-intel` і збірку APK у CI, docs оновлено (Buildozer 1.6.0,
+  Java 17, Android API 24+, у v2.8.1 APK немає); `verify_live.py` — **59/59 PASS**.
 
 ## Стан CI
 
@@ -487,6 +488,7 @@ sitemap/app.js — 200, плейсхолдери замінені, скрінш�
     skipped (ref не тег).
   - Тести на `origin/main` + CI-фікси: **322 тести OK** (`tests.test_53_mobile_pwa` — 11 тестів).
 - `Publish download site` для `19733d9`: run `50463090328` — job `deploy` success.
+- `Publish download site` для `fb47670`: run `51644938598` — job `deploy` success (24.12.2026, 18:35:09→18:35:26Z).
 - `Cross-platform release` для `c7f04bb` (тег `v2.2.0`): job
   `Publish GitHub release` — **success**, Windows/macOS/Linux зібрано,
   `SHA256SUMS.txt` і GitHub build provenance/атестації створені. Сам run
